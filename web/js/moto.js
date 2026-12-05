@@ -51,20 +51,34 @@ async function gif() {
   } catch { /* keep the current one */ }
 }
 
-// A phrase every five minutes: typed letter by letter, then left on screen for 20 s.
+// A phrase every five minutes: typed letter by letter, then left on screen for 20 s. Never over music.
+let typing, leaving;
+function endPhrase() {
+  clearInterval(typing);
+  clearTimeout(leaving);
+  $("screen").classList.remove("phrasing");
+  Object.assign($("line").style, { transition: "none", width: "0" });
+}
+
 async function phrase() {
   try {
     const all = await (await fetch("/frases.json")).json();
-    if (!all.length || document.hidden) return;
-    const letters = [...all[Math.floor(Math.random() * all.length)]], box = $("phrase"), text = box.firstChild;
-    text.textContent = "";
-    box.hidden = false;
+    const busy = () => $("screen").classList.contains("music") || $("screen").classList.contains("phrasing");
+    if (!all.length || document.hidden || busy()) return;
+    const letters = [...all[Math.floor(Math.random() * all.length)]];
     let i = 0;
-    const typing = setInterval(() => {
-      text.textContent += letters[i++];
+    $("typed").textContent = "";
+    $("rest").textContent = letters.join("");
+    $("mini").textContent = $("hm").textContent;
+    $("screen").classList.add("phrasing");
+    typing = setInterval(() => {
+      i += 1;
+      $("typed").textContent = letters.slice(0, i).join("");
+      $("rest").textContent = letters.slice(i).join("");
       if (i < letters.length) return;
       clearInterval(typing);
-      setTimeout(() => { box.hidden = true; }, 20000);
+      Object.assign($("line").style, { transition: "width 20s linear", width: "100%" });
+      leaving = setTimeout(endPhrase, 20000);
     }, 70);
   } catch { /* try again next time */ }
 }
@@ -88,6 +102,7 @@ async function music() {
   const paused = !p.playing && Date.now() < holdUntil;
   $("toggle").textContent = paused ? "▶︎" : "⏸︎";
   if (paused) { song.duration = 0; return; }
+  if (p.playing) endPhrase();
   $("screen").classList.toggle("music", !!p.playing);
   $("tag").textContent = p.playing ? "VIGILIA · SONANDO" : "VIGILIA · EN REPOSO";
   $("track").hidden = !p.playing;
@@ -122,7 +137,7 @@ $("buttons").addEventListener("click", (event) => {
 
 addEventListener("click", async (event) => {
   awake();
-  if ($("phrase").hidden && !event.target.closest("#buttons")) setTimeout(phrase, 1500);
+  if (!event.target.closest("#buttons")) setTimeout(phrase, 1500);
   try {
     await document.documentElement.requestFullscreen({ navigationUI: "hide" });
     await screen.orientation.lock("landscape");
@@ -131,7 +146,9 @@ addEventListener("click", async (event) => {
 addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
 
 awake();
-for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [phrase, 300000], [music, 5000], [progress, 1000]]) {
+for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [music, 5000], [progress, 1000]]) {
   job();
   setInterval(job, every);
 }
+setTimeout(phrase, 3000);
+setInterval(phrase, 300000);

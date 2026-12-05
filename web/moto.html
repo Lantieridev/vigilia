@@ -10,14 +10,15 @@
 <main id="screen">
   <figure><img id="gif" alt="" hidden><img id="cover" alt="" hidden></figure>
   <section>
-    <span class="tag" id="tag">VIGILIA · EN REPOSO</span>
+    <span class="tag" id="tag">VIGILIA · EN REPOSO</span><span id="mini"></span>
     <div id="track" hidden><div id="title"></div><div id="artist"></div><div id="album" class="muted"></div>
       <div id="bar"><i></i></div><div class="muted" id="times"></div>
       <div id="buttons"><button data-do="previous" aria-label="Anterior">⏮︎</button><button data-do="toggle" id="toggle" aria-label="Pausar o seguir">⏸︎</button><button data-do="next" aria-label="Siguiente">⏭︎</button></div></div>
     <div id="clock"><div id="hm">--:--</div><div id="date" class="muted">—</div></div>
     <div id="sky">—</div>
     <div class="foot"><div id="summary">—</div><div id="reminder"></div><div id="status"></div></div>
-    <p id="phrase" hidden><span></span></p>
+    <p id="phrase"><span id="typed"></span><i></i><span id="rest"></span></p>
+    <div id="line"></div>
   </section>
 </main>
 <script src="/static/js/moto.js"></script>
