@@ -63,3 +63,6 @@ figure.sweep::after { animation: sweep 1.1s ease-out 1s; }
 @keyframes sweep { 0% { opacity: 1; background-position: 100% 0; } 100% { opacity: 1; background-position: 0 0; } }
 @keyframes line-in { from { opacity: 0; transform: translateY(24px); } }
 @media (prefers-reduced-motion: reduce) { figure .ghost { display: none; } #cover.in, figure.sweep::after, .swap > * { animation: none !important; } }
+/* Power cut: black pixels cost almost nothing on OLED. */
+html.outage, html.outage body { background: #000; }
+html.outage #screen { visibility: hidden; }
