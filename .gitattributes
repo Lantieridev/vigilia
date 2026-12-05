@@ -9,3 +9,4 @@
 *.png binary
 *.woff2 binary
 *.ico binary
+.githooks/* text eol=lf
