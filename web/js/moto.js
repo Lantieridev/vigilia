@@ -12,6 +12,8 @@ function tick() {
 async function refresh() {
   try {
     const d = await (await fetch("/api/state")).json();
+    document.documentElement.classList.toggle("outage", Boolean(d.outage));
+    if (d.outage) return;
     const mail = d.mail === null ? "—" : d.mail;
     const agents = d.agents === null ? "—" : d.agents;
     $("summary").textContent = `correo ${mail} · agentes ${agents} · ${d.health}`;
