@@ -25,3 +25,6 @@ figure img { object-fit: contain; }
 #artist { font-size: 2vw; color: #e6ad57; margin-top: 2vh; }
 #bar { height: 4px; background: #354238; margin: 6vh 0 1vh; }
 #bar i { display: block; height: 4px; width: 0; background: #82f59b; transition: width 1s linear; }
+#buttons { display: flex; gap: 1.2vw; margin-top: 3vh; }
+button { width: 8vw; height: 11vh; min-height: 44px; background: #181d18; border: 1px solid #354238; color: #d9e1d7; font: inherit; font-size: 2vw; }
+#toggle { width: 12vw; background: #82f59b; border: 0; color: #111511; }

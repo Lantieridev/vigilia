@@ -80,9 +80,14 @@ function progress() {
   $("times").textContent = `${clockOf(at)} / ${clockOf(song.duration)}`;
 }
 
+let holdUntil = 0; // keeps the view after pausing from here, so there is a button to resume
+
 async function music() {
   let p = {};
   try { p = await (await fetch("/api/playing")).json(); } catch { /* back to idle */ }
+  const paused = !p.playing && Date.now() < holdUntil;
+  $("toggle").textContent = paused ? "▶︎" : "⏸︎";
+  if (paused) { song.duration = 0; return; }
   $("screen").classList.toggle("music", !!p.playing);
   $("tag").textContent = p.playing ? "VIGILIA · SONANDO" : "VIGILIA · EN REPOSO";
   $("track").hidden = !p.playing;
@@ -107,9 +112,17 @@ function care() {
 }
 const awake = () => navigator.wakeLock?.request("screen").catch(() => {});
 
-addEventListener("click", async () => {
+$("buttons").addEventListener("click", (event) => {
+  const action = event.target.dataset.do;
+  if (!action) return;
+  holdUntil = action === "toggle" ? Date.now() + 120000 : 0;
+  if (action === "toggle") $("toggle").textContent = $("toggle").textContent === "▶︎" ? "⏸︎" : "▶︎";
+  fetch("/api/command", { method: "POST", headers: { "X-Vigilia": "1" }, body: action }).catch(() => {});
+});
+
+addEventListener("click", async (event) => {
   awake();
-  if ($("phrase").hidden) setTimeout(phrase, 1500);
+  if ($("phrase").hidden && !event.target.closest("#buttons")) setTimeout(phrase, 1500);
   try {
     await document.documentElement.requestFullscreen({ navigationUI: "hide" });
     await screen.orientation.lock("landscape");
