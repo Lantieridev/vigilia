@@ -39,3 +39,14 @@ figure img { object-fit: contain; }
 #buttons { display: flex; gap: 1.2vw; margin-top: 3vh; }
 button { width: 8vw; height: 11vh; min-height: 44px; background: #181d18; border: 1px solid #354238; color: #d9e1d7; font: inherit; font-size: 2vw; }
 #toggle { width: 12vw; background: #82f59b; border: 0; color: #111511; }
+
+/* The cover sets the colours while music plays. */
+body { transition: background-color 1.2s; }
+.music .tag, .music #artist { color: var(--tone, #82f59b); transition: color 1.2s; }
+.music #bar { background: rgb(255 255 255 / .16); }
+.music #bar i, .music #toggle { background: var(--tone, #82f59b); transition: width 1s linear, background-color 1.2s; }
+.music button:not(#toggle) { background: rgb(255 255 255 / .08); border-color: transparent; }
+.music .muted, .music .foot { color: rgb(255 255 255 / .6); }
+.music .foot { border-color: rgb(255 255 255 / .16); }
+#cover.in { animation: cover-in 1s ease; }
+@keyframes cover-in { from { opacity: 0; transform: scale(.97); } }
