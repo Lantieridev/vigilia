@@ -83,8 +83,23 @@ async function phrase() {
   } catch { /* try again next time */ }
 }
 
+// Removing and re-adding the class replays its animation.
+function restart(element, name) {
+  element.classList.remove(name);
+  void element.offsetWidth;
+  element.classList.add(name);
+}
+
+// The outgoing cover stays on top for the length of its exit.
+function leave(cover) {
+  if (!cover.getAttribute("src") || cover.hidden) return;
+  const ghost = Object.assign(document.createElement("img"), { src: cover.src, alt: "", className: "ghost" });
+  cover.after(ghost);
+  setTimeout(() => ghost.remove(), 850);
+}
+
 // Hue of the cover's most colourful pixels; tone stays readable and the background dark (OLED).
-function paint(image) {
+function paint(image, entering = false) {
   const canvas = Object.assign(document.createElement("canvas"), { width: 24, height: 24 });
   const pen = canvas.getContext("2d", { willReadFrequently: true });
   pen.drawImage(image, 0, 0, 24, 24);
@@ -109,10 +124,10 @@ const tint = () => {
   document.body.style.backgroundColor = $("screen").classList.contains("music") ? document.body.dataset.deep || "" : "";
 };
 $("cover").addEventListener("load", () => {
-  paint($("cover"));
-  $("cover").classList.remove("in");
-  void $("cover").offsetWidth; // restarts the animation
-  $("cover").classList.add("in");
+  paint($("cover"), true);
+  if (!entering) return;
+  restart($("cover"), "in");
+  restart($("cover").parentElement, "sweep");
 });
 
 // Music playing on the PC replaces the idle view.
@@ -143,12 +158,15 @@ async function music() {
   $("cover").hidden = !p.cover;
   $("gif").style.display = p.cover ? "none" : p.playing ? "block" : "";
   if (!p.playing) return;
+  if ($("title").textContent !== p.title) restart($("track"), "swap");
   $("title").textContent = p.title;
   $("artist").textContent = p.artist;
   $("album").textContent = p.album;
   if (p.cover) {
-    if ($("cover").src !== p.cover) $("cover").src = p.cover;
-    else paint($("cover"));
+    if ($("cover").src !== p.cover) {
+      leave($("cover"));
+      $("cover").src = p.cover;
+    } else paint($("cover"));
   }
   $("bar").hidden = $("times").hidden = !p.duration;
   song = { ...p, seen: Date.now() };
