@@ -83,6 +83,38 @@ async function phrase() {
   } catch { /* try again next time */ }
 }
 
+// Hue of the cover's most colourful pixels; tone stays readable and the background dark (OLED).
+function paint(image) {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 24, height: 24 });
+  const pen = canvas.getContext("2d", { willReadFrequently: true });
+  pen.drawImage(image, 0, 0, 24, 24);
+  const data = pen.getImageData(0, 0, 24, 24).data;
+  let x = 0, y = 0, weight = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    const max = Math.max(r, g, b), chroma = max - Math.min(r, g, b);
+    if (chroma < 24) continue;
+    const hue = ((max === r ? (g - b) / chroma : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4) * Math.PI) / 3;
+    x += chroma * Math.cos(hue);
+    y += chroma * Math.sin(hue);
+    weight += chroma;
+  }
+  const hue = Math.round((Math.atan2(y, x) * 180) / Math.PI);
+  const colourful = weight / (24 * 24) > 8; // a black and white cover stays neutral
+  document.body.style.setProperty("--tone", `hsl(${hue} ${colourful ? 70 : 0}% 62%)`);
+  document.body.dataset.deep = `hsl(${hue} ${colourful ? 45 : 0}% 10%)`;
+  tint();
+}
+const tint = () => {
+  document.body.style.backgroundColor = $("screen").classList.contains("music") ? document.body.dataset.deep || "" : "";
+};
+$("cover").addEventListener("load", () => {
+  paint($("cover"));
+  $("cover").classList.remove("in");
+  void $("cover").offsetWidth; // restarts the animation
+  $("cover").classList.add("in");
+});
+
 // Music playing on the PC replaces the idle view.
 const clockOf = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 let song = {};
@@ -104,6 +136,8 @@ async function music() {
   if (paused) { song.duration = 0; return; }
   if (p.playing) endPhrase();
   $("screen").classList.toggle("music", !!p.playing);
+  if (!p.cover) { delete document.body.dataset.deep; document.body.style.removeProperty("--tone"); }
+  tint();
   $("tag").textContent = p.playing ? "VIGILIA · SONANDO" : "VIGILIA · EN REPOSO";
   $("track").hidden = !p.playing;
   $("cover").hidden = !p.cover;
@@ -112,7 +146,10 @@ async function music() {
   $("title").textContent = p.title;
   $("artist").textContent = p.artist;
   $("album").textContent = p.album;
-  if (p.cover) $("cover").src = p.cover;
+  if (p.cover) {
+    if ($("cover").src !== p.cover) $("cover").src = p.cover;
+    else paint($("cover"));
+  }
   $("bar").hidden = $("times").hidden = !p.duration;
   song = { ...p, seen: Date.now() };
   progress();
