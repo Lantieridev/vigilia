@@ -13,9 +13,20 @@ section { position: relative; flex: 1; display: flex; flex-direction: column; ju
 #sky { color: #e6ad57; font-size: 2vw; }
 .foot { border-top: 1px solid #354238; padding-top: 2vh; }
 #status.bad { color: #ef5350; }
-#phrase { position: absolute; inset: 0; display: flex; align-items: center; background: #111511; font-size: 3.2vw; line-height: 1.4; }
-#phrase[hidden] { display: none; }
-#phrase span::after { content: "_"; color: #82f59b; }
+/* Phrase: the clock steps aside, the phrase types in the middle, a line counts the time left. */
+#mini { position: absolute; top: 0; right: 0; font-size: 3vw; font-weight: 700; opacity: 0; transition: opacity .8s; }
+#clock, #sky { transition: opacity .5s, transform .8s cubic-bezier(.6,0,.2,1); }
+#phrase { position: absolute; left: 0; right: 0; top: 18%; bottom: 24%; align-content: center; font: italic 3.8vw/1.25 Georgia, "Noto Serif", serif; opacity: 0; transform: translateY(18px); transition: opacity .7s, transform .7s; pointer-events: none; }
+#phrase::before { content: ""; display: block; width: 3vw; height: 3px; background: #82f59b; margin-bottom: 3vh; }
+#phrase #rest { visibility: hidden; }
+#phrase i { display: inline-block; width: 0; font-style: normal; color: #82f59b; animation: blink 1s step-end infinite; }
+#phrase i::before { content: "|"; }
+@keyframes blink { 50% { opacity: 0; } }
+#line { position: absolute; left: 0; bottom: 21%; height: 2px; width: 0; background: #82f59b; }
+.phrasing #clock { opacity: 0; transform: translateY(-14vh) scale(.5); }
+.phrasing #sky { opacity: 0; }
+.phrasing #mini { opacity: 1; }
+.phrasing #phrase { opacity: 1; transform: none; }
 
 /* Music: cover instead of the GIF, track instead of the big clock. */
 [hidden] { display: none !important; }
