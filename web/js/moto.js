@@ -69,6 +69,26 @@ async function phrase() {
   } catch { /* try again next time */ }
 }
 
+// Music playing on the PC replaces the idle view.
+const clockOf = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+async function music() {
+  let p = {};
+  try { p = await (await fetch("/api/playing")).json(); } catch { /* back to idle */ }
+  $("screen").classList.toggle("music", !!p.playing);
+  $("tag").textContent = p.playing ? "VIGILIA · SONANDO" : "VIGILIA · EN REPOSO";
+  $("track").hidden = !p.playing;
+  $("cover").hidden = !p.cover;
+  $("gif").style.display = p.cover ? "none" : p.playing ? "block" : "";
+  if (!p.playing) return;
+  $("title").textContent = p.title;
+  $("artist").textContent = p.artist;
+  $("album").textContent = p.album;
+  if (p.cover) $("cover").src = p.cover;
+  $("bar").hidden = $("times").hidden = !p.duration;
+  $("bar").firstChild.style.width = `${Math.min(100, (100 * p.position) / p.duration)}%`;
+  $("times").textContent = `${clockOf(p.position)} / ${clockOf(p.duration)}`;
+}
+
 // The screen stays on only while visible. Against OLED burn-in: drift every minute, dim at night.
 function care() {
   const [h, m] = time.format(new Date()).split(":").map(Number);
@@ -89,7 +109,7 @@ addEventListener("click", async () => {
 addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
 
 awake();
-for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [phrase, 300000]]) {
+for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [phrase, 300000], [music, 5000]]) {
   job();
   setInterval(job, every);
 }

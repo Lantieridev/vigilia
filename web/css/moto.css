@@ -16,3 +16,12 @@ section { position: relative; flex: 1; display: flex; flex-direction: column; ju
 #phrase { position: absolute; inset: 0; display: flex; align-items: center; background: #111511; font-size: 3.2vw; line-height: 1.4; }
 #phrase[hidden] { display: none; }
 #phrase span::after { content: "_"; color: #82f59b; }
+
+/* Music: cover instead of the GIF, track instead of the big clock. */
+[hidden] { display: none !important; }
+figure img { object-fit: contain; }
+.music #gif, .music #clock, .music #sky { display: none; }
+#title { font-size: 3.6vw; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#artist { font-size: 2vw; color: #e6ad57; margin-top: 2vh; }
+#bar { height: 4px; background: #354238; margin: 6vh 0 1vh; }
+#bar i { display: block; height: 4px; width: 0; background: #82f59b; }

@@ -8,10 +8,12 @@
 <link rel="stylesheet" href="/static/css/moto.css">
 <body>
 <main id="screen">
-  <figure><img id="gif" alt="" hidden></figure>
+  <figure><img id="gif" alt="" hidden><img id="cover" alt="" hidden></figure>
   <section>
-    <span class="tag">VIGILIA · EN REPOSO</span>
-    <div><div id="hm">--:--</div><div id="date" class="muted">—</div></div>
+    <span class="tag" id="tag">VIGILIA · EN REPOSO</span>
+    <div id="track" hidden><div id="title"></div><div id="artist"></div><div id="album" class="muted"></div>
+      <div id="bar"><i></i></div><div class="muted" id="times"></div></div>
+    <div id="clock"><div id="hm">--:--</div><div id="date" class="muted">—</div></div>
     <div id="sky">—</div>
     <div class="foot"><div id="summary">—</div><div id="reminder"></div><div id="status"></div></div>
     <p id="phrase" hidden><span></span></p>
