@@ -71,6 +71,15 @@ async function phrase() {
 
 // Music playing on the PC replaces the idle view.
 const clockOf = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+let song = {};
+// Advances every second between reports, so the bar does not jump.
+function progress() {
+  if (!song.duration) return;
+  const at = Math.min(song.duration, song.position + Math.floor((Date.now() - song.seen) / 1000));
+  $("bar").firstChild.style.width = `${(100 * at) / song.duration}%`;
+  $("times").textContent = `${clockOf(at)} / ${clockOf(song.duration)}`;
+}
+
 async function music() {
   let p = {};
   try { p = await (await fetch("/api/playing")).json(); } catch { /* back to idle */ }
@@ -85,8 +94,8 @@ async function music() {
   $("album").textContent = p.album;
   if (p.cover) $("cover").src = p.cover;
   $("bar").hidden = $("times").hidden = !p.duration;
-  $("bar").firstChild.style.width = `${Math.min(100, (100 * p.position) / p.duration)}%`;
-  $("times").textContent = `${clockOf(p.position)} / ${clockOf(p.duration)}`;
+  song = { ...p, seen: Date.now() };
+  progress();
 }
 
 // The screen stays on only while visible. Against OLED burn-in: drift every minute, dim at night.
@@ -109,7 +118,7 @@ addEventListener("click", async () => {
 addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
 
 awake();
-for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [phrase, 300000], [music, 5000]]) {
+for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [phrase, 300000], [music, 5000], [progress, 1000]]) {
   job();
   setInterval(job, every);
 }

@@ -24,4 +24,4 @@ figure img { object-fit: contain; }
 #title { font-size: 3.6vw; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 #artist { font-size: 2vw; color: #e6ad57; margin-top: 2vh; }
 #bar { height: 4px; background: #354238; margin: 6vh 0 1vh; }
-#bar i { display: block; height: 4px; width: 0; background: #82f59b; }
+#bar i { display: block; height: 4px; width: 0; background: #82f59b; transition: width 1s linear; }
