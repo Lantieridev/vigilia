@@ -1,0 +1,95 @@
+// Idle scene fed by the phone's own server (/api/state) and Open-Meteo.
+const $ = (id) => document.getElementById(id);
+const time = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+const day = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" });
+
+function tick() {
+  const [h, m] = time.format(new Date()).split(":");
+  $("hm").textContent = `${h}:${m}`;
+  $("date").textContent = day.format(new Date());
+}
+
+async function refresh() {
+  try {
+    const d = await (await fetch("/api/state")).json();
+    const mail = d.mail === null ? "—" : d.mail;
+    const agents = d.agents === null ? "—" : d.agents;
+    $("summary").textContent = `correo ${mail} · agentes ${agents} · ${d.health}`;
+    const next = d.reminders[0];
+    $("reminder").textContent = next ? `${next.when.slice(11, 16)} ${next.task}` : "sin recordatorios";
+    $("status").textContent = d.problems.join("; ") || "todo en orden";
+    $("status").classList.toggle("bad", d.problems.length > 0);
+  } catch {
+    $("status").textContent = "Sin conexión con el servidor";
+    $("status").classList.add("bad");
+  }
+}
+
+const KINDS = [[0, "Despejado"], [3, "Nublado"], [48, "Niebla"], [67, "Lluvia"], [77, "Nieve"], [82, "Chaparrones"], [86, "Nieve"], [99, "Tormenta"]];
+
+async function weather() {
+  try {
+    const [lat, lon] = (await (await fetch("/api/state")).json()).place; // set by the private server
+    const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
+      "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min" +
+      "&forecast_days=1&timezone=auto")).json();
+    const now = w.current;
+    const [, label] = KINDS.find(([max]) => now.weather_code <= max);
+    $("sky").textContent = `${Math.round(now.temperature_2m)}° ${label.toLowerCase()} · máx ` +
+      `${Math.round(w.daily.temperature_2m_max[0])}° mín ${Math.round(w.daily.temperature_2m_min[0])}°`;
+  } catch { /* keep the last reading */ }
+}
+
+// A band GIF saved on the phone, a new one every minute.
+async function gif() {
+  try {
+    const all = await (await fetch("/gifs.json")).json();
+    const others = all.filter((n) => !$("gif").src.endsWith("/gifs/" + n));
+    if (!others.length) return;
+    $("gif").src = "/gifs/" + others[Math.floor(Math.random() * others.length)];
+    $("gif").hidden = false;
+  } catch { /* keep the current one */ }
+}
+
+// A phrase every five minutes: typed letter by letter, then left on screen for 20 s.
+async function phrase() {
+  try {
+    const all = await (await fetch("/frases.json")).json();
+    if (!all.length || document.hidden) return;
+    const letters = [...all[Math.floor(Math.random() * all.length)]], box = $("phrase"), text = box.firstChild;
+    text.textContent = "";
+    box.hidden = false;
+    let i = 0;
+    const typing = setInterval(() => {
+      text.textContent += letters[i++];
+      if (i < letters.length) return;
+      clearInterval(typing);
+      setTimeout(() => { box.hidden = true; }, 20000);
+    }, 70);
+  } catch { /* try again next time */ }
+}
+
+// The screen stays on only while visible. Against OLED burn-in: drift every minute, dim at night.
+function care() {
+  const [h, m] = time.format(new Date()).split(":").map(Number);
+  const t = h * 60 + m, shell = $("screen");
+  shell.style.transform = `translate(${(t % 7) - 3}px, ${(Math.floor(t / 7) % 5) - 2}px)`;
+  shell.style.opacity = h >= 23 || h < 8 ? 0.45 : 0.9;
+}
+const awake = () => navigator.wakeLock?.request("screen").catch(() => {});
+
+addEventListener("click", async () => {
+  awake();
+  if ($("phrase").hidden) setTimeout(phrase, 1500);
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    await screen.orientation.lock("landscape");
+  } catch { /* already fullscreen or not allowed */ }
+});
+addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
+
+awake();
+for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [phrase, 300000]]) {
+  job();
+  setInterval(job, every);
+}

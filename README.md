@@ -24,6 +24,8 @@ Video Post on Linkedin here! - [Video](https://www.linkedin.com/posts/abhxy_open
 
 ---
 
+> **Vigilia** is a personal fork: an idle screen in Spanish (`web/moto.html`, `web/js/moto.js`, `web/css/moto.css`) fed by a small server on the phone itself.
+
 ## What it is
 
 That old phone in your drawer has a perfectly good screen. Desko gives it a job.

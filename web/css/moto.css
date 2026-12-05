@@ -1,0 +1,18 @@
+/* Vigilia: idle screen with Desko's palette and typeface. */
+@font-face { font-family: "Geist Mono"; font-weight: 400; src: url("/static/fonts/geist-mono-400.woff2") format("woff2"); }
+@font-face { font-family: "Geist Mono"; font-weight: 700; src: url("/static/fonts/geist-mono-700.woff2") format("woff2"); }
+* { box-sizing: border-box; margin: 0; }
+body { background: #111511; color: #d9e1d7; font: 1.5vw/1.5 "Geist Mono", ui-monospace, monospace; overflow: hidden; }
+main { height: 100dvh; display: flex; gap: 3.2vw; padding: 3vh 3vw; transition: transform 1s, opacity 1s; }
+figure { height: 100%; width: 44vw; flex: none; background: #000; border: 1px solid #354238; }
+figure img { width: 100%; height: 100%; object-fit: contain; }
+section { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.tag { color: #82f59b; }
+#hm { font-size: 11.5vw; font-weight: 700; line-height: 1; letter-spacing: -.06em; }
+.muted, .foot { color: #9aa79b; }
+#sky { color: #e6ad57; font-size: 2vw; }
+.foot { border-top: 1px solid #354238; padding-top: 2vh; }
+#status.bad { color: #ef5350; }
+#phrase { position: absolute; inset: 0; display: flex; align-items: center; background: #111511; font-size: 3.2vw; line-height: 1.4; }
+#phrase[hidden] { display: none; }
+#phrase span::after { content: "_"; color: #82f59b; }
