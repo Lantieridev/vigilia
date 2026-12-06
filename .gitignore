@@ -1,3 +1,22 @@
+# Python
 __pycache__/
 *.py[cod]
+.coverage
+htmlcov/
+
+# Node (only if you add tooling)
+node_modules/
+
+# Local settings, secrets and logs
+.env
+.env.*
+config.local.*
 *.log
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp

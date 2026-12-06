@@ -13,7 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB, COVER = ROOT / "web", ROOT / "scripts" / "demo" / "cover.jpg"
-MODE = sys.argv[1] if len(sys.argv) > 1 else "music"
+MODES = ("music", "clock", "message", "outage")
+MODE = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in MODES else "music"
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
          ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ttf": "font/ttf"}
 PHRASE = "Lo importante no es llegar primero, es llegar con ganas de volver."
