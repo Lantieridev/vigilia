@@ -1,29 +1,44 @@
-// Idle scene fed by the phone's own server (/api/state) and Open-Meteo.
+// Hi-fi deck screen fed by the phone's own server (/api/state) and Open-Meteo.
 const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
 const time = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
-const day = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long" });
+const day = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", month: "short" });
+let cutSince = null;
 
 function tick() {
   const [h, m] = time.format(new Date()).split(":");
-  $("hm").textContent = `${h}:${m}`;
-  $("date").textContent = day.format(new Date());
+  for (const id of ["hm", "clock", "dark-hm"]) $(id).textContent = `${h}:${m}`;
+  $("date").textContent = day.format(new Date()).replace(/[.,]/g, "");
+  if (!cutSince) return;
+  const min = Math.max(0, Math.floor((Date.now() - Date.parse(cutSince)) / 60000));
+  $("since").textContent = `SIN LUZ · hace ${min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`}`;
+}
+
+// Problems show in the idle box and, while music plays, under the track.
+function report(text, bad) {
+  $("status").textContent = text;
+  $("status").classList.toggle("bad", bad);
+  $("warn").textContent = bad ? text : "";
 }
 
 async function refresh() {
   try {
     const d = await (await fetch("/api/state")).json();
-    document.documentElement.classList.toggle("outage", Boolean(d.outage));
-    if (d.outage) return;
-    const mail = d.mail === null ? "—" : d.mail;
-    const agents = d.agents === null ? "—" : d.agents;
-    $("summary").textContent = `correo ${mail} · agentes ${agents} · ${d.health}`;
+    cutSince = d.outage ? d.since || null : null;
+    root.classList.toggle("outage", Boolean(d.outage));
+    $("server").textContent = "CONECTADO";
+    $("server").classList.remove("bad");
+    if (d.outage) return tick();
+    $("mail").textContent = d.mail ?? "—";
+    $("agents").textContent = d.agents ?? "—";
+    $("mini").textContent = `✉ ${d.mail ?? "—"} · ⚙ ${d.agents ?? "—"} · ${$("hm").textContent}`;
     const next = d.reminders[0];
-    $("reminder").textContent = next ? `${next.when.slice(11, 16)} ${next.task}` : "sin recordatorios";
-    $("status").textContent = d.problems.join("; ") || "todo en orden";
-    $("status").classList.toggle("bad", d.problems.length > 0);
+    $("reminder").textContent = next ? `PRÓXIMO · ${next.when.slice(11, 16)} ${next.task}` : "SIN RECORDATORIOS";
+    report(d.problems.length ? `▲ ${d.problems.join("; ")}` : "● TODO EN ORDEN", d.problems.length > 0);
   } catch {
-    $("status").textContent = "Sin conexión con el servidor";
-    $("status").classList.add("bad");
+    report("▲ SIN CONEXIÓN CON EL SERVIDOR", true);
+    $("server").textContent = "SIN CONEXIÓN";
+    $("server").classList.add("bad");
   }
 }
 
@@ -37,8 +52,8 @@ async function weather() {
       "&forecast_days=1&timezone=auto")).json();
     const now = w.current;
     const [, label] = KINDS.find(([max]) => now.weather_code <= max);
-    $("sky").textContent = `${Math.round(now.temperature_2m)}° ${label.toLowerCase()} · máx ` +
-      `${Math.round(w.daily.temperature_2m_max[0])}° mín ${Math.round(w.daily.temperature_2m_min[0])}°`;
+    $("sky").textContent = `${Math.round(now.temperature_2m)}° ${label} · ↑${Math.round(w.daily.temperature_2m_max[0])}° ` +
+      `↓${Math.round(w.daily.temperature_2m_min[0])}°`;
   } catch { /* keep the last reading */ }
 }
 
@@ -49,90 +64,89 @@ async function gif() {
     const others = all.filter((n) => !$("gif").src.endsWith("/gifs/" + n));
     if (!others.length) return;
     $("gif").src = "/gifs/" + others[Math.floor(Math.random() * others.length)];
-    $("gif").hidden = false;
+    if (!root.classList.contains("covered")) $("gif").hidden = false;
   } catch { /* keep the current one */ }
 }
 
-// A phrase every five minutes: typed letter by letter, then left on screen for 20 s. Never over music.
+// A phrase every five minutes: typed in three voices, then left for 20 s. Never over music.
 let typing, leaving;
 function endPhrase() {
   clearInterval(typing);
   clearTimeout(leaving);
-  $("screen").classList.remove("phrasing");
-  Object.assign($("line").style, { transition: "none", width: "0" });
+  $("phrase").hidden = true;
+}
+
+const VOICES = ["big", "thin", "box-line"];
+// Splits a phrase into short lines of whole words.
+function wrap(text) {
+  const lines = [""];
+  for (const word of text.split(/\s+/)) {
+    const last = lines[lines.length - 1];
+    if (last && `${last} ${word}`.length > 18) lines.push(word);
+    else lines[lines.length - 1] = last ? `${last} ${word}` : word;
+  }
+  return lines;
 }
 
 async function phrase() {
   try {
     const all = await (await fetch("/frases.json")).json();
-    const busy = () => $("screen").classList.contains("music") || $("screen").classList.contains("phrasing");
-    if (!all.length || document.hidden || busy()) return;
-    const letters = [...all[Math.floor(Math.random() * all.length)]];
+    if (!all.length || document.hidden || root.classList.contains("music") || !$("phrase").hidden) return;
+    const lines = wrap(all[Math.floor(Math.random() * all.length)]);
+    const spans = lines.map((_, i) => Object.assign(document.createElement("span"), { className: VOICES[i % 3] }));
+    $("lines").replaceChildren(...spans);
+    // Long phrases shrink to stay inside the window.
+    $("lines").style.zoom = Math.min(1, 3.5 / lines.length);
+    Object.assign($("line").firstChild.style, { transition: "none", width: "100%" });
+    $("phrase").hidden = false;
     let i = 0;
-    $("typed").textContent = "";
-    $("rest").textContent = letters.join("");
-    $("mini").textContent = $("hm").textContent;
-    $("screen").classList.add("phrasing");
+    const total = lines.join("").length;
     typing = setInterval(() => {
       i += 1;
-      $("typed").textContent = letters.slice(0, i).join("");
-      $("rest").textContent = letters.slice(i).join("");
-      if (i < letters.length) return;
+      let left = i;
+      lines.forEach((line, n) => {
+        spans[n].textContent = line.slice(0, Math.max(0, left));
+        left -= line.length;
+      });
+      if (i < total) return;
       clearInterval(typing);
-      Object.assign($("line").style, { transition: "width 20s linear", width: "100%" });
+      Object.assign($("line").firstChild.style, { transition: "width 20s linear", width: "0" });
       leaving = setTimeout(endPhrase, 20000);
     }, 70);
   } catch { /* try again next time */ }
 }
 
-// Removing and re-adding the class replays its animation.
-function restart(element, name) {
-  element.classList.remove(name);
-  void element.offsetWidth;
-  element.classList.add(name);
-}
-
-// The outgoing cover stays on top for the length of its exit.
-function leave(cover) {
-  if (!cover.getAttribute("src") || cover.hidden) return;
-  const ghost = Object.assign(document.createElement("img"), { src: cover.src, alt: "", className: "ghost" });
-  cover.after(ghost);
-  setTimeout(() => ghost.remove(), 850);
-}
-
-// Hue of the cover's most colourful pixels; tone stays readable and the background dark (OLED).
-function paint(image, entering = false) {
+// The cover's real dominant colour: the strongest hue family, averaged, and only lightened if too dark to read.
+function paint(image) {
   const canvas = Object.assign(document.createElement("canvas"), { width: 24, height: 24 });
   const pen = canvas.getContext("2d", { willReadFrequently: true });
   pen.drawImage(image, 0, 0, 24, 24);
-  const data = pen.getImageData(0, 0, 24, 24).data;
-  let x = 0, y = 0, weight = 0;
+  const tone = dominant(pen.getImageData(0, 0, 24, 24).data);
+  if (tone) root.style.setProperty("--tone", readable(...tone));
+  else root.style.removeProperty("--tone"); // a black and white cover keeps the deck's own colour
+}
+function dominant(data) {
+  const families = Array.from({ length: 12 }, () => [0, 0, 0, 0]);
   for (let i = 0; i < data.length; i += 4) {
     const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
     const max = Math.max(r, g, b), chroma = max - Math.min(r, g, b);
-    if (chroma < 24) continue;
-    const hue = ((max === r ? (g - b) / chroma : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4) * Math.PI) / 3;
-    x += chroma * Math.cos(hue);
-    y += chroma * Math.sin(hue);
-    weight += chroma;
+    if (chroma < 40) continue;
+    const turn = (max === r ? (g - b) / chroma : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4) / 6;
+    const family = families[Math.floor(((turn + 1) % 1) * 12) % 12];
+    [r, g, b].forEach((value, k) => { family[k] += value * chroma; });
+    family[3] += chroma;
   }
-  const hue = Math.round((Math.atan2(y, x) * 180) / Math.PI);
-  const colourful = weight / (24 * 24) > 8; // a black and white cover stays neutral
-  document.body.style.setProperty("--tone", `hsl(${hue} ${colourful ? 70 : 0}% 62%)`);
-  document.body.dataset.deep = `hsl(${hue} ${colourful ? 45 : 0}% 10%)`;
-  tint();
+  const [r, g, b, weight] = families.reduce((best, family) => (family[3] > best[3] ? family : best));
+  return weight / (data.length / 4) > 5 ? [r / weight, g / weight, b / weight] : null;
 }
-const tint = () => {
-  document.body.style.backgroundColor = $("screen").classList.contains("music") ? document.body.dataset.deep || "" : "";
-};
-$("cover").addEventListener("load", () => {
-  paint($("cover"), true);
-  if (!entering) return;
-  restart($("cover"), "in");
-  restart($("cover").parentElement, "sweep");
-});
+function readable(r, g, b) {
+  const light = (Math.max(r, g, b) + Math.min(r, g, b)) / 510;
+  const mix = light < 0.52 ? (0.52 - light) / (1 - light) : 0;
+  return `rgb(${[r, g, b].map((value) => Math.round(value + (255 - value) * mix)).join(" ")})`;
+}
+$("cover").addEventListener("load", () => paint($("cover")));
 
-// Music playing on the PC replaces the idle view.
+// Music playing on the PC replaces the clock; its cover replaces the GIF.
 const clockOf = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 let song = {};
 // Advances every second between reports, so the bar does not jump.
@@ -140,7 +154,43 @@ function progress() {
   if (!song.duration) return;
   const at = Math.min(song.duration, song.position + Math.floor((Date.now() - song.seen) / 1000));
   $("bar").firstChild.style.width = `${(100 * at) / song.duration}%`;
-  $("times").textContent = `${clockOf(at)} / ${clockOf(song.duration)}`;
+  $("pos").textContent = clockOf(at);
+  $("dur").textContent = clockOf(song.duration);
+}
+
+// Release year from MusicBrainz (only artist and album are sent), remembered on the phone.
+const years = new Map();
+async function yearOf(artist, album) {
+  const clean = (text) => text.replace(/\s*([([].*|- .*(remaster|edition|edición).*)$/i, "").replace(/["\\]/g, " ").trim();
+  const key = `year:${artist}|${album}`;
+  if (years.has(key)) return years.get(key);
+  let year = Number(localStorage.getItem(key)) || 0;
+  years.set(key, year); // one request per album, even while it is pending
+  if (year || !album) return year;
+  try {
+    const query = `releasegroup:"${clean(album)}" AND artist:"${clean(artist)}"`;
+    const found = await (await fetch(`https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=5&query=${encodeURIComponent(query)}`)).json();
+    const dates = found["release-groups"].filter((g) => g.score >= 90 && g["first-release-date"])
+      .map((g) => Number(g["first-release-date"].slice(0, 4)));
+    year = dates.length ? Math.min(...dates) : 0;
+    years.set(key, year);
+    if (year) localStorage.setItem(key, year);
+  } catch { years.delete(key); }
+  return year;
+}
+
+// The needle points at the year of what is playing.
+let current = "";
+async function showAlbum(p) {
+  const key = (current = `${p.artist}|${p.album}`);
+  const write = (year) => {
+    $("album").textContent = [p.album, year || "", p.track ? `tema ${p.track}` : ""].filter(Boolean).join(" · ");
+  };
+  write(years.get(`year:${key}`));
+  const year = await yearOf(p.artist, p.album);
+  if (key !== current || !$("idle").hidden) return;
+  write(year);
+  if (!root.classList.contains("tuning")) point(year);
 }
 
 let holdUntil = 0; // keeps the view after pausing from here, so there is a button to resume
@@ -149,28 +199,29 @@ async function music() {
   let p = {};
   try { p = await (await fetch("/api/playing")).json(); } catch { /* back to idle */ }
   const paused = !p.playing && Date.now() < holdUntil;
-  $("toggle").textContent = paused ? "▶︎" : "⏸︎";
+  $("toggle").classList.toggle("paused", paused);
+  $("state").textContent = paused ? "⏸︎ EN PAUSA" : "▶︎ SONANDO";
   if (paused) { song.duration = 0; return; }
-  if (p.playing) endPhrase();
-  $("screen").classList.toggle("music", !!p.playing);
-  if (!p.cover) { delete document.body.dataset.deep; document.body.style.removeProperty("--tone"); }
-  tint();
-  $("tag").textContent = p.playing ? "VIGILIA · SONANDO" : "VIGILIA · EN REPOSO";
-  $("track").hidden = !p.playing;
-  $("cover").hidden = !p.cover;
-  $("gif").style.display = p.cover ? "none" : p.playing ? "block" : "";
-  if (!p.playing) return;
-  if ($("title").textContent !== p.title) restart($("track"), "swap");
+  const on = Boolean(p.playing), covered = on && Boolean(p.cover);
+  if (on) endPhrase();
+  root.classList.toggle("music", on);
+  root.classList.toggle("covered", covered);
+  for (const [id, shown] of [["track", on], ["buttons", on], ["idle", !on], ["meters", !on], ["cover", covered]]) $(id).hidden = !shown;
+  $("gif").hidden = covered || !$("gif").getAttribute("src");
+  if (!covered) root.style.removeProperty("--tone");
+  if (!on) {
+    current = "";
+    point(new Date().getFullYear());
+    return;
+  }
   $("title").textContent = p.title;
   $("artist").textContent = p.artist;
-  $("album").textContent = p.album;
-  if (p.cover) {
-    if ($("cover").src !== p.cover) {
-      leave($("cover"));
-      $("cover").src = p.cover;
-    } else paint($("cover"));
+  showAlbum(p);
+  if (covered) {
+    if ($("cover").src !== p.cover) $("cover").src = p.cover;
+    else paint($("cover"));
   }
-  $("bar").hidden = $("times").hidden = !p.duration;
+  $("times").hidden = !p.duration;
   song = { ...p, seen: Date.now() };
   progress();
 }
@@ -178,32 +229,96 @@ async function music() {
 // The screen stays on only while visible. Against OLED burn-in: drift every minute, dim at night.
 function care() {
   const [h, m] = time.format(new Date()).split(":").map(Number);
-  const t = h * 60 + m, shell = $("screen");
-  shell.style.transform = `translate(${(t % 7) - 3}px, ${(Math.floor(t / 7) % 5) - 2}px)`;
-  shell.style.opacity = h >= 23 || h < 8 ? 0.45 : 0.9;
+  const t = h * 60 + m;
+  $("panel").style.translate = `${(t % 7) - 3}px ${(Math.floor(t / 7) % 5) - 2}px`;
+  root.classList.toggle("night", h >= 23 || h < 8);
 }
 const awake = () => navigator.wakeLock?.request("screen").catch(() => {});
+const fit = () => root.style.setProperty("--scale", Math.min(innerWidth / 900, innerHeight / 400));
+addEventListener("resize", fit);
+
+// The dial shows every year since 1985, or further back for older records. No year, no needle.
+function point(year) {
+  $("needle").hidden = !year;
+  const first = Math.min(1985, year || 1985);
+  if ($("years").dataset.first !== String(first)) {
+    $("years").dataset.first = first;
+    const marks = [];
+    for (let y = first; y <= new Date().getFullYear(); y += 1) {
+      marks.push(Object.assign(document.createElement("span"), { textContent: String(y).slice(2) }));
+    }
+    $("years").replaceChildren(...marks);
+  }
+  const index = year - first;
+  [...$("years").children].forEach((mark, i) => mark.classList.toggle("on", i === index));
+  const mark = $("years").children[index];
+  if (mark) $("needle").style.left = `${12 + mark.offsetLeft + mark.offsetWidth / 2}px`;
+}
+
+const send = (action) => fetch("/api/command", { method: "POST", headers: { "X-Vigilia": "1" }, body: action })
+  .then((r) => r.ok).catch(() => false);
+
+// Holding the knob for a second asks the PC for a random record: a stray touch does nothing.
+let holding;
+// While the PC fetches the record, the needle sweeps the dial like a radio looking for a station.
+const hint = $("side").querySelector(".lbl");
+const idleHint = hint.innerHTML;
+let tuning;
+function stopTuning(message) {
+  clearInterval(tuning);
+  root.classList.remove("tuning");
+  hint.innerHTML = message || idleHint;
+  if (message) setTimeout(() => { hint.innerHTML = idleHint; }, 3000);
+}
+function draw() {
+  stopTuning();
+  root.classList.add("tuning");
+  hint.textContent = "SINTONIZANDO";
+  const was = $("title").textContent;
+  const until = Date.now() + 12000;
+  tuning = setInterval(async () => {
+    const marks = $("years").children.length;
+    point(Number($("years").dataset.first) + Math.floor(Math.random() * marks));
+    if ($("title").textContent !== was || Date.now() > until) {
+      stopTuning();
+      current = "";
+      music();
+    }
+  }, 180);
+  send("draw").then((ok) => { if (!ok) stopTuning("NO PUDE PEDIRLO"); });
+}
+$("knob").addEventListener("pointerdown", () => {
+  $("knob").classList.add("holding");
+  holding = setTimeout(() => { $("knob").classList.remove("holding"); draw(); }, 1000);
+});
+for (const type of ["pointerup", "pointerleave", "pointercancel"]) {
+  $("knob").addEventListener(type, () => { clearTimeout(holding); $("knob").classList.remove("holding"); });
+}
+$("knob").addEventListener("contextmenu", (event) => event.preventDefault());
 
 $("buttons").addEventListener("click", (event) => {
   const action = event.target.dataset.do;
   if (!action) return;
   holdUntil = action === "toggle" ? Date.now() + 120000 : 0;
-  if (action === "toggle") $("toggle").textContent = $("toggle").textContent === "▶︎" ? "⏸︎" : "▶︎";
-  fetch("/api/command", { method: "POST", headers: { "X-Vigilia": "1" }, body: action }).catch(() => {});
+  if (action === "toggle") $("toggle").classList.toggle("paused");
+  send(action);
 });
 
 addEventListener("click", async (event) => {
   awake();
-  if (!event.target.closest("#buttons")) setTimeout(phrase, 1500);
+  if (!$("phrase").hidden) endPhrase();
+  else if (!event.target.closest("button")) setTimeout(phrase, 300);
   try {
-    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    await root.requestFullscreen({ navigationUI: "hide" });
     await screen.orientation.lock("landscape");
   } catch { /* already fullscreen or not allowed */ }
 });
 addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
 
+fit();
+document.fonts.ready.then(() => { if (!current) point(new Date().getFullYear()); });
 awake();
-for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [music, 5000], [progress, 1000]]) {
+for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [music, 1000], [progress, 1000]]) {
   job();
   setInterval(job, every);
 }
