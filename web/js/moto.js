@@ -198,6 +198,8 @@ async function showAlbum(p) {
   if (!root.classList.contains("tuning")) point(year);
 }
 
+let realMusic = false; // a song with an artist is playing: it wins over the match
+
 let holdUntil = 0; // keeps the view after pausing from here, so there is a button to resume
 
 async function music() {
@@ -208,6 +210,7 @@ async function music() {
   $("state").textContent = paused ? "⏸︎ EN PAUSA" : "▶︎ SONANDO";
   if (paused) { song.duration = 0; return; }
   const on = Boolean(p.playing), covered = on && Boolean(p.cover);
+  realMusic = on && Boolean(p.artist);
   if (on) endPhrase();
   root.classList.toggle("music", on);
   root.classList.toggle("covered", covered);
@@ -232,6 +235,42 @@ async function music() {
   seekUntil = 0;
   song = { ...p, seen: Date.now() };
   progress();
+}
+
+// Match mode: the phone asks its own panel, which keeps the fixtures of River, Argentina and ~/matches.json.
+const startFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Cordoba" });
+let shownMatch = "";
+async function matchMode() {
+  let m = {};
+  try { m = await (await fetch("/api/match")).json(); } catch { /* keeps what was shown */ return; }
+  const on = Boolean(m.home) && !realMusic;
+  $("match").hidden = !on;
+  root.classList.toggle("match", on);
+  if (!on) { shownMatch = ""; return; }
+  const key = `${m.home}|${m.away}|${m.start}`;
+  if (key !== shownMatch) {
+    shownMatch = key;
+    for (const [side, name, crest] of [["home", m.home, m.homeBadge], ["away", m.away, m.awayBadge]]) {
+      $(`${side}-name`).textContent = name;
+      if (crest) $(`${side}-crest`).src = crest; else $(`${side}-crest`).removeAttribute("src");
+    }
+    $("match-league").textContent = m.league || "";
+  }
+  const d = m.details, over = d?.state === "post";
+  $("match-state").classList.toggle("live", m.live && !over);
+  $("match-state").textContent = over ? "FINAL" : m.live ? "EN VIVO" : `HOY ${startFormat.format(new Date(m.start))}`;
+  $("match-vs").textContent = d?.score ? `${d.score[0]} – ${d.score[1]}` : "VS";
+  const waiting = /half ?time/i.test(d?.status || "");
+  $("match-clock").textContent = over ? "" : waiting ? "ENTRETIEMPO" : d?.clock || "";
+  $("match-events").replaceChildren(...(d?.events || []).slice(0, 3).map((e) => {
+    const row = document.createElement("li"), icon = document.createElement("i"), minute = document.createElement("b"), team = document.createElement("span");
+    row.className = e.team === m.home ? "home" : "away"; // each event sits under its own team
+    icon.className = `ev ${e.kind}`;
+    minute.textContent = e.minute;
+    team.textContent = e.team.slice(0, 3).toUpperCase();
+    row.append(minute, icon, e.player || (e.kind === "goal" ? "Gol" : "Tarjeta"), team);
+    return row;
+  }));
 }
 
 // The screen stays on only while visible. Against OLED burn-in: drift every minute, dim at night.
@@ -376,7 +415,7 @@ addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
 fit();
 document.fonts.ready.then(() => { if (!current) point(new Date().getFullYear()); });
 awake();
-for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [music, 1000], [progress, 1000]]) {
+for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [music, 1000], [progress, 1000], [matchMode, 15000]]) {
   job();
   setInterval(job, every);
 }
