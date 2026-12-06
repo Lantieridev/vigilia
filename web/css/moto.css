@@ -193,3 +193,6 @@ html.outage #standby { display: block; animation: bounce-x 17s linear infinite a
 .ev.goal { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #cfcfcf 60%, #8d8d8d); }
 @keyframes blink { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { #match-state.live::before { animation: none; } }
+
+/* Without a duration (a stream, a match on a browser tab) the progress bar is hidden: the keys keep their size instead of sliding one column left. */
+#buttons:has(#times[hidden]) { grid-template-columns: 62px 90px 62px 1fr; }
