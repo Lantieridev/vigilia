@@ -7,7 +7,7 @@
     stage.classList.toggle("watching", on);
     if (!on) box.classList.remove("big");
   };
-  let player, ready = false, loaded = "", dismissed = "", seekedAt = 0;
+  let player, ready = false, loaded = "", dismissed = "", seekedAt = 0, settled = 0;
 
   // Captions come back with every video, so they are unloaded each time the player changes.
   function noCaptions() {
@@ -52,10 +52,15 @@
     if (state.paused || state.ad) return player.pauseVideo();
     if (player.getPlayerState() !== YT.PlayerState.PLAYING) player.playVideo();
     const drift = player.getCurrentTime() - target;
-    // Jumping costs a moment of buffering, so only real drift is corrected, and not back to back.
-    if (Math.abs(drift) > 0.2 && Date.now() - seekedAt > 4000) {
+    // The picture is muted, so small drift is absorbed by briefly playing faster or slower; only big gaps jump.
+    if (Math.abs(drift) > 1 && Date.now() - seekedAt > 4000) {
       seekedAt = Date.now();
       player.seekTo(target + 0.2, true);
+    } else if (Math.abs(drift) > 0.06 && Math.abs(drift) <= 1 && Date.now() > settled) {
+      const burst = Math.min(4000, (Math.abs(drift) / 0.25) * 1000);
+      settled = Date.now() + burst + 1200;
+      player.setPlaybackRate(drift < 0 ? 1.25 : 0.75);
+      setTimeout(() => player.setPlaybackRate(1), burst);
     }
   }
   (async function loop() { await follow(); setTimeout(loop, 400); })();
