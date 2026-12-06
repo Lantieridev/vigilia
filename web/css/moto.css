@@ -195,7 +195,7 @@ html.match #side { display: none; }
 .events.away b { text-align: left; }
 .ev { width: 10px; height: 13px; border-radius: 2px; flex: none; }
 .ev.yellow { background: #ffd23f; } .ev.red { background: #ff4d4d; }
-.ev.goal { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #cfcfcf 60%, #8d8d8d); }
+.ev.goal { width: 16px; height: 16px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23f4f1ea' stroke='%231b1b1d' stroke-width='1.4'/%3E%3Cpolygon points='12,7.2 16.3,10.3 14.7,15.3 9.3,15.3 7.7,10.3' fill='%231b1b1d'/%3E%3Cpath d='M12 7.2V1.4M16.3 10.3l5.2-2M14.7 15.3l3.2 4.4M9.3 15.3l-3.2 4.4M7.7 10.3l-5.2-2' stroke='%231b1b1d' stroke-width='1.2' fill='none'/%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 0 4px rgb(255 255 255 / .25)); }
 #pages { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); display: flex; gap: 12px; z-index: 9; }
 #pages[hidden] { display: none; }
 #pages button { position: relative; width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: #3b3d42; }
