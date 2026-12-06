@@ -209,7 +209,7 @@ async function music() {
   $("toggle").classList.toggle("paused", paused);
   $("state").textContent = paused ? "⏸︎ EN PAUSA" : "▶︎ SONANDO";
   if (paused) { song.duration = 0; return; }
-  const on = Boolean(p.playing), covered = on && Boolean(p.cover);
+  const on = Boolean(p.playing), covered = on && Boolean(p.cover) && Boolean(p.artist);
   realMusic = on && Boolean(p.artist);
   if (on) endPhrase();
   root.classList.toggle("music", on);
@@ -240,16 +240,54 @@ async function music() {
 // Match mode: the phone asks its own panel, which keeps the fixtures of River, Argentina and ~/matches.json.
 const startFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Cordoba" });
 let shownMatch = "";
-async function matchMode() {
-  let m = {};
-  try { m = await (await fetch("/api/match")).json(); } catch { /* keeps what was shown */ return; }
-  const on = Boolean(m.home) && !realMusic;
+let view = "match"; // which page a swipe picked while a game is on: "match" or "music"
+let lastMatch = null, empty = 0, eventPage = 0;
+const COLORS = { "River Plate": "#e4202c", "Argentina": "#74acdf" }; // a game of these teams wears their colours
+const PAGE_ROWS = 5;
+
+function pagesOf(d) {
+  const count = (side) => (d?.events || []).filter((e) => e.side === side).length;
+  return Math.max(1, Math.ceil(count("home") / PAGE_ROWS), Math.ceil(count("away") / PAGE_ROWS));
+}
+
+function drawEvents(d) {
+  const pages = pagesOf(d);
+  $("match-page").textContent = pages > 1 ? `${eventPage % pages + 1} / ${pages}` : "";
+  for (const side of ["home", "away"]) {
+    const mine = (d?.events || []).filter((e) => e.side === side);
+    const page = eventPage % Math.max(1, Math.ceil(mine.length / PAGE_ROWS));
+    $(`events-${side}`).replaceChildren(...mine.slice(page * PAGE_ROWS, page * PAGE_ROWS + PAGE_ROWS).map((e) => {
+      const row = document.createElement("li"), icon = document.createElement("i"), minute = document.createElement("b");
+      icon.className = `ev ${e.kind}`;
+      minute.textContent = e.minute;
+      row.append(minute, icon, e.player || (e.kind === "goal" ? "Gol" : "Tarjeta"));
+      return row;
+    }));
+  }
+}
+
+function showView(next) {
+  view = next;
+  applyMatch(lastMatch);
+}
+
+// One empty or lost answer is not the end of a game: what was on the screen stays until three in a row agree (45 s).
+function applyMatch(m) {
+  const exists = Boolean(m?.home);
+  const wanted = exists && (m.live || !realMusic); // during the game the match is the home page; before kick-off a song wins
+  const on = wanted && view === "match";
   $("match").hidden = !on;
+  $("pages").hidden = !wanted;
+  for (const button of $("pages").children) button.classList.toggle("on", button.dataset.view === view);
   root.classList.toggle("match", on);
+  if (!wanted) view = "match";
+  const color = on ? COLORS[[m.home, m.away].find((name) => COLORS[name])] : "";
+  if (color) root.style.setProperty("--match-tone", color); else root.style.removeProperty("--match-tone");
   if (!on) { shownMatch = ""; return; }
   const key = `${m.home}|${m.away}|${m.start}`;
   if (key !== shownMatch) {
     shownMatch = key;
+    eventPage = 0;
     for (const [side, name, crest] of [["home", m.home, m.homeBadge], ["away", m.away, m.awayBadge]]) {
       $(`${side}-name`).textContent = name;
       if (crest) $(`${side}-crest`).src = crest; else $(`${side}-crest`).removeAttribute("src");
@@ -260,18 +298,38 @@ async function matchMode() {
   $("match-state").classList.toggle("live", m.live && !over);
   $("match-state").textContent = over ? "FINAL" : m.live ? "EN VIVO" : `HOY ${startFormat.format(new Date(m.start))}`;
   $("match-vs").textContent = d?.score ? `${d.score[0]} – ${d.score[1]}` : "VS";
-  const waiting = /half ?time/i.test(d?.status || "");
-  $("match-clock").textContent = over ? "" : waiting ? "ENTRETIEMPO" : d?.clock || "";
-  $("match-events").replaceChildren(...(d?.events || []).slice(0, 3).map((e) => {
-    const row = document.createElement("li"), icon = document.createElement("i"), minute = document.createElement("b"), team = document.createElement("span");
-    row.className = e.team === m.home ? "home" : "away"; // each event sits under its own team
-    icon.className = `ev ${e.kind}`;
-    minute.textContent = e.minute;
-    team.textContent = e.team.slice(0, 3).toUpperCase();
-    row.append(minute, icon, e.player || (e.kind === "goal" ? "Gol" : "Tarjeta"), team);
-    return row;
-  }));
+  $("match-clock").textContent = over ? "" : /half ?time/i.test(d?.status || "") ? "ENTRETIEMPO" : d?.clock || "";
+  drawEvents(d);
 }
+
+async function matchMode() {
+  let m;
+  try {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
+    m = await (await fetch("/api/match", { signal: stop.signal })).json();
+    clearTimeout(timer);
+  } catch { return; } // a slow or lost answer keeps what is on the screen
+  if (!m.home && ++empty < 3) return;
+  if (m.home) {
+    empty = 0;
+    const sameGame = lastMatch && `${lastMatch.home}|${lastMatch.away}|${lastMatch.start}` === `${m.home}|${m.away}|${m.start}`;
+    if (sameGame && !m.details) m.details = lastMatch.details; // just after a restart the details come a moment later
+  }
+  lastMatch = m.home ? m : null;
+  applyMatch(lastMatch);
+}
+
+setInterval(() => { eventPage++; if (lastMatch && view === "match") drawEvents(lastMatch.details); }, 5000);
+for (const button of $("pages").children) button.addEventListener("click", () => showView(button.dataset.view));
+let swipe = null;
+addEventListener("pointerdown", (e) => { swipe = e.target.closest("button, #bar") ? null : { x: e.clientX, y: e.clientY, at: performance.now() }; });
+addEventListener("pointercancel", () => { swipe = null; });
+addEventListener("pointerup", (e) => {
+  if (!swipe || !lastMatch?.home) { swipe = null; return; }
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, quick = performance.now() - swipe.at < 900;
+  swipe = null;
+  if (quick && Math.abs(dx) > 60 && Math.abs(dy) < 70) showView(dx < 0 ? "music" : "match"); // slide left for the music, right for the game
+});
 
 // The screen stays on only while visible. Against OLED burn-in: drift every minute, dim at night.
 function care() {
