@@ -63,5 +63,38 @@
       setTimeout(() => player.setPlaybackRate(1), burst);
     }
   }
+  // With no year to point at, the dial becomes a meter: the PC's volume scrolling across its marks.
+  const meter = document.createElement("canvas");
+  Object.assign(meter, { id: "meter", width: 840, height: 40 });
+  document.getElementById("dial").append(meter);
+  const pen = meter.getContext("2d");
+  // LED columns like a deck's level meter: newest in the middle, spreading outwards, with a falling peak.
+  const COLUMNS = 30, ROWS = 6;
+  const levels = new Array(COLUMNS).fill(0), peaks = new Array(COLUMNS).fill(0);
+  let loudest = 8;
+  (async function beat() {
+    if (!box.hidden) {
+      const raw = await fetch("/api/level").then((r) => r.json()).catch(() => 0);
+      loudest = Math.max(8, raw, loudest * 0.995); // the PC may be playing quietly: scale to the recent maximum
+      levels.unshift(Math.pow(raw / loudest, 2)); // squared so that the beats stand out
+      levels.pop();
+      const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent");
+      pen.clearRect(0, 0, 840, 40);
+      levels.forEach((level, age) => {
+        peaks[age] = Math.max(level * ROWS, peaks[age] - 0.35);
+        for (const x of [420 + age * 14 + 2, 420 - (age + 1) * 14 + 2]) {
+          for (let row = 0; row < ROWS; row += 1) {
+            const lit = row < Math.round(level * ROWS), peak = row === Math.ceil(peaks[age]) - 1;
+            pen.fillStyle = lit || peak ? accent : "#ffffff";
+            pen.globalAlpha = lit ? 1 - age / (COLUMNS * 1.4) : peak ? 0.55 : 0.06;
+            pen.fillRect(x, 40 - (row + 1) * 6.6, 10, 4.6);
+          }
+        }
+      });
+      pen.globalAlpha = 1;
+    }
+    setTimeout(beat, box.hidden ? 500 : 45);
+  })();
+
   (async function loop() { await follow(); setTimeout(loop, 400); })();
 })();

@@ -120,3 +120,6 @@ html.outage #standby { display: block; animation: bounce-x 17s linear infinite a
 .watching #track, .watching #idle { left: 400px; width: 272px; top: 80px; height: 208px; }
 .watching #tape, .watching #deck { display: none; }
 #phrase { z-index: 6; }
+#meter { position: absolute; left: 12px; right: 12px; top: 14px; width: calc(100% - 24px); height: 36px; display: none; }
+.watching #meter { display: block; }
+.watching #years, .watching #dial .ticks, .watching #needle { visibility: hidden; }
