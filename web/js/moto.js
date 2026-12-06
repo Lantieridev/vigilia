@@ -242,7 +242,8 @@ const startFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: 
 let shownMatch = "";
 let view = "match"; // which page a swipe picked while a game is on: "match" or "music"
 let lastMatch = null, empty = 0, eventPage = 0;
-const COLORS = { "River Plate": "#e4202c", "Argentina": "#74acdf" }; // a game of these teams wears their colours
+const COLORS = [[/river/i, "#e4202c"], [/argentina/i, "#74acdf"], [/9z|nine ?z/i, "#8b5cf6"]]; // a game of these teams wears their colours (9z: violet)
+const colorOf = (m) => COLORS.find(([pattern]) => pattern.test(`${m.home} ${m.away}`))?.[1] || "";
 const PAGE_ROWS = 5;
 
 function pagesOf(d) {
@@ -281,7 +282,7 @@ function applyMatch(m) {
   for (const button of $("pages").children) button.classList.toggle("on", button.dataset.view === view);
   root.classList.toggle("match", on);
   if (!wanted) view = "match";
-  const color = on ? COLORS[[m.home, m.away].find((name) => COLORS[name])] : "";
+  const color = on ? colorOf(m) : "";
   if (color) root.style.setProperty("--match-tone", color); else root.style.removeProperty("--match-tone");
   if (!on) { shownMatch = ""; return; }
   const key = `${m.home}|${m.away}|${m.start}`;
