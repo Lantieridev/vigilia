@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<title>Vigilia</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Michroma&family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="/static/css/moto.css">
+<body>
+<main id="stage">
+  <div id="panel">
+    <div class="win" id="dial"><span class="lbl">DIAL</span><div id="years"></div><div class="ticks"></div><div id="needle"></div></div>
+    <div class="win box" id="idle">
+      <div class="row"><span class="lbl" id="date">—</span><span class="lbl lit" id="sky"></span></div>
+      <div class="glow" id="hm">--:--</div>
+      <div class="small lit" id="reminder">—</div>
+      <div class="small" id="status">—</div>
+    </div>
+    <div class="win box" id="track" hidden>
+      <div class="row"><span class="lbl" id="state">▶ SONANDO</span><span class="lbl" id="mini"></span></div>
+      <div class="glow" id="title"></div>
+      <div class="lit" id="artist"></div>
+      <div class="muted" id="album"></div>
+      <div class="small bad" id="warn"></div>
+    </div>
+    <span class="lbl" id="deck">CASSETTE</span>
+    <div class="win" id="tape"><img id="gif" alt="" hidden><img id="cover" alt="" hidden><div class="reel"></div><div class="reel"></div></div>
+    <div id="side">
+      <button id="knob" aria-label="Mantené apretada la perilla para sortear un disco">
+        <svg viewBox="0 0 154 154"><circle cx="77" cy="77" r="74"/></svg><span></span>
+      </button>
+      <span class="lbl">MANTENÉ LA PERILLA<br>Y SALE UNO AL AZAR</span>
+    </div>
+    <div id="meters">
+      <div class="win"><span class="lbl">CORREO</span><span class="glow"><b id="mail">—</b> <small>SIN LEER</small></span></div>
+      <div class="win"><span class="lbl">AGENTES</span><span class="glow"><b id="agents">—</b> <small>CORRIENDO</small></span></div>
+      <div class="win"><span class="lbl">SERVIDOR</span><span class="small" id="server">CONECTADO</span></div>
+    </div>
+    <div class="win" id="buttons" hidden>
+      <div id="times"><span id="pos"></span><span id="dur"></span><div id="bar" role="slider" aria-label="Adelantar o atrasar"><i></i></div></div>
+      <button class="key" data-do="previous" aria-label="Anterior"><svg viewBox="0 0 35 35" data-led="previous"></svg></button>
+      <button class="key main" data-do="toggle" id="toggle" aria-label="Pausar o seguir"><svg viewBox="0 0 35 35" data-led="pause" class="on-play"></svg><svg viewBox="0 0 35 35" data-led="play" class="on-pause"></svg></button>
+      <button class="key" data-do="next" aria-label="Siguiente"><svg viewBox="0 0 35 35" data-led="next"></svg></button>
+      <div id="upcoming"><span class="lbl">PRÓXIMO</span><span id="up-what">—</span></div>
+    </div>
+    <div class="win" id="video" hidden><div id="video-frame"></div></div>
+    <div class="win" id="phrase" hidden>
+      <div class="row"><span class="lbl lit">MENSAJE</span><span class="lbl" id="clock"></span></div>
+      <div id="lines"></div>
+      <div id="line"><i></i></div>
+    </div>
+  </div>
+  <div id="standby">
+    <div class="lbl"><i></i>STANDBY</div>
+    <div id="dark-hm">--:--</div>
+    <div class="lbl" id="since">SIN LUZ</div>
+  </div>
+</main>
+<script src="/static/js/moto.js"></script>
+  <script src="/static/js/video.js"></script>
