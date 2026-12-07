@@ -90,6 +90,10 @@ The server that answers those is mine and tied to my setup, so it is not in this
 
 The screen is in Rioplatense Spanish (`SONANDO`, `EN PAUSA`, `MANTENÉ LA PERILLA Y SALE UNO AL AZAR`). The strings live in `web/moto.html` and `web/js/moto.js`, in plain sight and easy to change.
 
+## A calendar of the games
+
+The same fixtures that fill the match pages are published as a calendar feed, so your phone calendar can hold them without an alarm or a key: <https://lantieridev.github.io/vigilia/partidos.ics>. A workflow rebuilds it every six hours from TheSportsDB's free API (River Plate and the Argentina men's national team) and publishes it with GitHub Pages. In Google Calendar choose *Other calendars → From URL* and paste the link; a subscribed calendar has no notifications unless you add them. `python scripts/matches_feed.py site` builds it locally.
+
 ## License
 
 [MIT](LICENSE).
