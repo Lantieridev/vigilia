@@ -247,6 +247,10 @@ const colorOf = (m) => COLORS.find(([pattern]) => pattern.test(`${m.home} ${m.aw
 const PAGE_ROWS = 5;
 const HOLD = 120000; // a page picked by hand stays two minutes, then the home page comes back on its own
 let games = [], empty = 0, picked = "", pickedAt = 0, shown = "";
+const initials = (name) => {
+  const words = name.trim().split(/\s+/);
+  return /\d/.test(words[0]) ? words[0].toUpperCase() : words.map((w) => w[0]).join("").slice(0, 3).toUpperCase();
+};
 const gameId = (m) => `${m.key}|${m.start}`;
 const isOver = (m) => m.over || m.details?.state === "post"; // the clock says so, or ESPN does
 const pageIds = () => [...(realMusic ? ["music"] : []), "idle", ...games.map(gameId)];
@@ -283,7 +287,6 @@ function sideRows(m, side) {
 const ROW_SECONDS = 2.4;
 const drawnRows = {};
 function drawRows(m) {
-  $("match-page").textContent = "";
   for (const side of ["home", "away"]) {
     const rows = sideRows(m, side), signature = JSON.stringify(rows);
     if (drawnRows[side] === signature) continue;
@@ -292,9 +295,8 @@ function drawRows(m) {
     list.parentElement.classList.toggle("rolling", rolling);
     list.style.setProperty("--roll", `${rows.length * ROW_SECONDS}s`);
     list.replaceChildren(...(rolling ? [...rows, ...rows] : rows).map((e) => {
-      const row = document.createElement("li"), minute = document.createElement("b");
-      minute.textContent = e.minute;
-      row.append(minute);
+      const row = document.createElement("li");
+      if (e.minute !== "") { const minute = document.createElement("b"); minute.textContent = e.minute; row.append(minute); }
       if (e.kind) { const icon = document.createElement("i"); icon.className = `ev ${e.kind}`; row.append(icon); }
       row.append(e.text);
       return row;
@@ -310,9 +312,12 @@ function drawGame(m) {
     for (const [side, name, crest] of [["home", m.home, m.homeBadge], ["away", m.away, m.awayBadge]]) {
       $(`${side}-name`).textContent = name;
       if (crest) $(`${side}-crest`).src = crest; else $(`${side}-crest`).removeAttribute("src");
+      $(`${side}-badge`).hidden = Boolean(crest); // a team without a crest (a Counter-Strike side) gets its initials in a ring
+      $(`${side}-badge`).textContent = initials(name);
     }
     $("match-league").textContent = m.league || "";
   }
+  $("match-page").textContent = m.venue || d.venue || ""; // the stadium (or the event, for a Counter-Strike series)
   const over = isOver(m), live = m.live && !over;
   $("match-state").classList.toggle("live", live);
   $("match-state").textContent = over ? "FINAL" : live ? "EN VIVO" : `HOY ${startFormat.format(new Date(m.start))}`;
