@@ -47,7 +47,7 @@ class TestCalendar(unittest.TestCase):
             }
         ]
         expected_uid = (
-            hashlib.sha1(b"River|Racing|2026-12-10T20:00:00-03:00").hexdigest()
+            hashlib.sha256(b"River|Racing|2026-12-10T20:00:00-03:00").hexdigest()[:40]
             + "@vigilia"
         )
         expected = "\r\n".join(

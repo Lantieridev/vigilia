@@ -102,7 +102,7 @@ def calendar(games, now=None):
 
         # UID uses raw values as given (before stripping).
         uid_source = f"{raw_home}|{raw_away}|{raw_start}".encode("utf-8")
-        uid = f"{hashlib.sha1(uid_source).hexdigest()}@vigilia"
+        uid = f"{hashlib.sha256(uid_source).hexdigest()[:40]}@vigilia"
         if uid in seen_uids:
             continue
         seen_uids.add(uid)
