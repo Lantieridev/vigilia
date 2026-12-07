@@ -68,6 +68,14 @@ class DemoServerTest(unittest.TestCase):
         demo_server.MODE = "clock"
         self.assertEqual(json.loads(self.get("/api/playing")[2]), {"playing": False})
 
+    def test_lyrics_follow_the_track_only_in_music_mode(self):
+        demo_server.MODE = "music"
+        found = json.loads(self.get("/api/lyrics")[2])
+        self.assertEqual((found["ready"], len(found["lines"]), found["lines"][0][0]), (True, 12, 78))
+        self.assertTrue(found["key"].endswith("|Cruz Diablo!"))
+        demo_server.MODE = "clock"
+        self.assertEqual(json.loads(self.get("/api/lyrics")[2])["lines"], [])
+
     def test_message_mode_serves_one_phrase_and_other_modes_none(self):
         demo_server.MODE = "message"
         self.assertEqual(len(json.loads(self.get("/frases.json")[2])), 1)

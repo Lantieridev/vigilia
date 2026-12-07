@@ -62,6 +62,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"playing": True, "title": "Cruz Diablo!", "artist": "Patricio Rey y sus Redonditos de Ricota",
                                "album": "Luzbelito", "track": 2, "cover": "/cover.jpg",
                                "duration": 238, "position": 96})
+        if path == "/api/lyrics":  # made-up placeholder lines, one every six seconds, so the demo shows how they follow the song
+            lines = [[78 + 6 * n, f"Sample lyric line {n + 1}"] for n in range(12)] if MODE == "music" else []
+            return self.reply({"key": "Patricio Rey y sus Redonditos de Ricota|Cruz Diablo!", "ready": True, "lines": lines})
         if path == "/api/matches":
             return self.reply(self.matches(now) if MODE == "match" else [])
         routes = {"/api/video": {}, "/gifs.json": [], "/manifest.json": {},

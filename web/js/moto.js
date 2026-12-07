@@ -204,6 +204,37 @@ const idleHeld = () => picked === "idle" && Date.now() - pickedAt < HOLD; // the
 
 let holdUntil = 0; // keeps the view after pausing from here, so there is a button to resume
 
+// Synced lyrics: the phone finds them once per song (LRCLIB) and the screen follows the position by itself.
+let lyr = { key: "", lines: [], ready: false, at: 0, i: -2 };
+async function lyrics(p) {
+  const key = `${p.artist}|${p.title}`;
+  if (key !== lyr.key) lyr = { key, lines: [], ready: false, at: 0, i: -2 };
+  if (lyr.ready || Date.now() - lyr.at < 3000) return;
+  lyr.at = Date.now();
+  try {
+    const found = await (await fetch("/api/lyrics")).json();
+    if (found.key === key && lyr.key === key) { lyr.ready = found.ready; lyr.lines = found.lines; }
+  } catch { /* try again in a few seconds */ }
+}
+function lyricTick() {
+  const lines = lyr.lines, shown = lines.length > 0 && Boolean(song.duration) && realMusic;
+  $("lyric").hidden = !shown;
+  $("track").classList.toggle("lyrics", shown);
+  if (!shown) return;
+  const at = song.position + (Date.now() - song.seen) / 1000;
+  let i = -1;
+  while (i + 1 < lines.length && lines[i + 1][0] <= at) i++;
+  if (i === lyr.i) return;
+  lyr.i = i;
+  const text = (n) => (lines[n] ? lines[n][1] : "");
+  $("ly-prev").textContent = text(i - 1);
+  $("ly-now").textContent = text(i);
+  $("ly-next").textContent = text(i + 1);
+  $("lyric").classList.remove("turn");
+  void $("lyric").offsetWidth;
+  $("lyric").classList.add("turn");
+}
+
 async function music() {
   let p = {};
   try { p = await (await fetch("/api/playing")).json(); } catch { /* back to idle */ }
@@ -221,12 +252,15 @@ async function music() {
   if (!covered) root.style.removeProperty("--tone");
   if (!on) {
     current = "";
+    lyr = { key: "", lines: [], ready: false, at: 0, i: -2 };
+    lyricTick();
     point(new Date().getFullYear());
     return;
   }
   $("title").textContent = p.title;
   $("artist").textContent = p.artist;
   showAlbum(p);
+  if (realMusic) lyrics(p);
   if (covered) {
     if ($("cover").src !== p.cover) $("cover").src = p.cover;
     else paint($("cover"));
@@ -542,7 +576,7 @@ addEventListener("visibilitychange", () => { if (!document.hidden) awake(); });
 fit();
 document.fonts.ready.then(() => { if (!current) point(new Date().getFullYear()); });
 awake();
-for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [music, 1000], [progress, 1000], [matchMode, 15000]]) {
+for (const [job, every] of [[tick, 1000], [refresh, 30000], [care, 30000], [gif, 60000], [weather, 900000], [music, 1000], [progress, 1000], [lyricTick, 250], [matchMode, 15000]]) {
   job();
   setInterval(job, every);
 }

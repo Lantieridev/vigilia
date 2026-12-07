@@ -217,7 +217,15 @@ html.match #side, html.match #dial { display: none; }
 @keyframes blink { 50% { opacity: .25; } }
 @keyframes roll { to { transform: translateY(-50%); } }
 @keyframes sweep { from { transform: translateX(-60%); } to { transform: translateX(420%); } }
-@media (prefers-reduced-motion: reduce) { #match-state.live::before, .events.rolling ol, #match::before { animation: none; } }
+/* Synced lyrics: the line being sung, with the one before and the one after, at the bottom of the track box. */
+#lyric { position: absolute; left: 16px; right: 16px; bottom: 12px; display: grid; gap: 4px; }
+#lyric span { font: 500 11px/1.25 Manrope, sans-serif; color: #6c7075; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lyric b { font: 700 14px/1.22 Manrope, sans-serif; color: var(--tone, var(--accent, #e8e2d6)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 17px; }
+#lyric.turn b { animation: lyric-in .35s ease-out; }
+@keyframes lyric-in { from { opacity: .2; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+#track.lyrics #title { max-height: 56px; }
+#track.lyrics #artist, #track.lyrics #album { -webkit-line-clamp: 1; }
+@media (prefers-reduced-motion: reduce) { #match-state.live::before, .events.rolling ol, #match::before, #lyric.turn b { animation: none; } }
 
 /* Without a duration (a stream, a match on a browser tab) the progress bar is hidden: the keys keep their size instead of sliding one column left. */
 #buttons:has(#times[hidden]) { grid-template-columns: 62px 90px 62px 1fr; }
