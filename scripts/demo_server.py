@@ -1,6 +1,6 @@
 """Serves the Vigilia screen with made-up data, so you can see it without a phone or a server.
 
-    python scripts/demo_server.py [music|clock|message|outage]
+    python scripts/demo_server.py [music|clock|message|outage|match]
 
 Then open http://127.0.0.1:8799/ (resize the window to a landscape phone shape, or use the
 browser's device toolbar).
@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB, COVER = ROOT / "web", ROOT / "scripts" / "demo" / "cover.jpg"
-MODES = ("music", "clock", "message", "outage")
+MODES = ("music", "clock", "message", "outage", "match")
 MODE = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in MODES else "music"
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
          ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ttf": "font/ttf"}
@@ -33,6 +33,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    @staticmethod
+    def matches(now):
+        """River on the pitch, 2-1 up, and the game after it: what the match page draws."""
+        start = now - timedelta(minutes=70)
+        late = (now + timedelta(days=4)).replace(hour=20, minute=0, second=0, microsecond=0)
+        goals = [{"minute": "12'", "kind": "goal", "side": "home", "player": "Colidio"},
+                 {"minute": "31'", "kind": "yellow", "side": "away", "player": "Rojo"},
+                 {"minute": "44'", "kind": "goal", "side": "away", "player": "Salas"},
+                 {"minute": "58'", "kind": "goal", "side": "home", "player": "Borja"}]
+        return [{"home": "River Plate", "away": "Racing Club", "key": "river", "live": True, "over": False,
+                 "start": start.astimezone().isoformat(), "league": "Liga Profesional", "homeBadge": "", "awayBadge": "",
+                 "venue": "Estadio Monumental",
+                 "details": {"score": [2, 1], "clock": "70'", "status": "2nd half", "events": goals,
+                             "lineups": {"home": {"formation": "4-3-3", "players": []}, "away": {"formation": "4-4-2", "players": []}}},
+                 "then": {"home": "Boca Juniors", "away": "River Plate", "start": late.astimezone().isoformat(), "league": "Liga Profesional"}}]
+
     def do_GET(self):
         path, now = self.path.partition("?")[0], datetime.now()
         if path == "/api/state":
@@ -46,6 +62,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"playing": True, "title": "Cruz Diablo!", "artist": "Patricio Rey y sus Redonditos de Ricota",
                                "album": "Luzbelito", "track": 2, "cover": "/cover.jpg",
                                "duration": 238, "position": 96})
+        if path == "/api/matches":
+            return self.reply(self.matches(now) if MODE == "match" else [])
         routes = {"/api/video": {}, "/gifs.json": [], "/manifest.json": {},
                   "/frases.json": [PHRASE] if MODE == "message" else []}
         if path in routes:

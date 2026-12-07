@@ -33,6 +33,14 @@ class DemoServerTest(unittest.TestCase):
         conn.close()
         return res.status, res.getheader("Content-Type"), body
 
+    def test_the_match_mode_serves_a_game_with_the_next_one_and_the_others_serve_none(self):
+        demo_server.MODE = "match"
+        games = json.loads(self.get("/api/matches")[2])
+        self.assertEqual((games[0]["home"], games[0]["details"]["score"]), ("River Plate", [2, 1]))
+        self.assertEqual(games[0]["then"]["home"], "Boca Juniors")
+        demo_server.MODE = "music"
+        self.assertEqual(json.loads(self.get("/api/matches")[2]), [])
+
     def test_the_page_and_its_assets_are_served(self):
         for path, kind in [("/", "text/html"), ("/static/js/moto.js", "text/javascript"),
                            ("/static/js/video.js", "text/javascript"), ("/static/css/moto.css", "text/css")]:
