@@ -239,10 +239,10 @@ async function music() {
   progress();
 }
 
-// Pages: the player (when a song plays), the idle screen and one page per game of today, River first and then 9z.
+// Pages: the player (when a song plays), the idle screen and one page per game of today, River first and then the national team.
 // The phone asks its own panel (/api/matches), which keeps the fixtures of River, Argentina and ~/matches.json.
 const startFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Cordoba" });
-const COLORS = [[/river/i, "#e4202c"], [/argentina/i, "#74acdf"], [/9z|nine ?z/i, "#8b5cf6"]]; // a game of these teams wears their colours
+const COLORS = [[/river/i, "#e4202c"], [/argentina/i, "#74acdf"]]; // a game of these teams wears their colours
 const colorOf = (m) => COLORS.find(([pattern]) => pattern.test(`${m.home} ${m.away}`))?.[1] || "";
 const PAGE_ROWS = 5;
 const HOLD = 120000; // a page picked by hand stays two minutes, then the home page comes back on its own
