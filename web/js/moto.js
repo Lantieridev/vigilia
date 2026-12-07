@@ -198,7 +198,9 @@ async function showAlbum(p) {
   if (!root.classList.contains("tuning")) point(year);
 }
 
-let realMusic = false; // a song with an artist is playing: it wins over the match
+let realMusic = false; // a song with an artist is playing
+let page = ""; // the page on screen: "music", "idle" or a game ("river|<start>")
+const idleHeld = () => picked === "idle" && Date.now() - pickedAt < HOLD; // the idle page was picked by hand: it hides the player even while a song plays
 
 let holdUntil = 0; // keeps the view after pausing from here, so there is a button to resume
 
@@ -209,8 +211,8 @@ async function music() {
   $("toggle").classList.toggle("paused", paused);
   $("state").textContent = paused ? "⏸︎ EN PAUSA" : "▶︎ SONANDO";
   if (paused) { song.duration = 0; return; }
-  const on = Boolean(p.playing), covered = on && Boolean(p.cover);
-  realMusic = on && Boolean(p.artist);
+  const playing = Boolean(p.playing), on = playing && !idleHeld(), covered = on && Boolean(p.cover) && Boolean(p.artist);
+  realMusic = playing && Boolean(p.artist);
   if (on) endPhrase();
   root.classList.toggle("music", on);
   root.classList.toggle("covered", covered);
@@ -237,41 +239,154 @@ async function music() {
   progress();
 }
 
-// Match mode: the phone asks its own panel, which keeps the fixtures of River, Argentina and ~/matches.json.
+// Pages: the player (when a song plays), the idle screen and one page per game of today, River first and then the national team.
+// The phone asks its own panel (/api/matches), which keeps the fixtures of River, Argentina and ~/matches.json.
 const startFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Cordoba" });
-let shownMatch = "";
-async function matchMode() {
-  let m = {};
-  try { m = await (await fetch("/api/match")).json(); } catch { /* keeps what was shown */ return; }
-  const on = Boolean(m.home) && !realMusic;
-  $("match").hidden = !on;
-  root.classList.toggle("match", on);
-  if (!on) { shownMatch = ""; return; }
-  const key = `${m.home}|${m.away}|${m.start}`;
-  if (key !== shownMatch) {
-    shownMatch = key;
+const COLORS = [[/river/i, "#e4202c"], [/argentina/i, "#74acdf"]]; // a game of these teams wears their colours
+const colorOf = (m) => COLORS.find(([pattern]) => pattern.test(`${m.home} ${m.away}`))?.[1] || "";
+const PAGE_ROWS = 5;
+const HOLD = 120000; // a page picked by hand stays two minutes, then the home page comes back on its own
+let games = [], empty = 0, picked = "", pickedAt = 0, shown = "";
+const initials = (name) => {
+  const words = name.trim().split(/\s+/);
+  return /\d/.test(words[0]) ? words[0].toUpperCase() : words.map((w) => w[0]).join("").slice(0, 3).toUpperCase();
+};
+const gameId = (m) => `${m.key}|${m.start}`;
+const isOver = (m) => m.over || m.details?.state === "post"; // the clock says so, or ESPN does
+const pageIds = () => [...(realMusic ? ["music"] : []), "idle", ...games.map(gameId)];
+
+function homePage() {
+  const live = games.find((m) => m.live && !isOver(m)); // during a game its page is the home page; River comes first
+  return live ? gameId(live) : realMusic ? "music" : "idle";
+}
+
+function currentPage() {
+  return picked && Date.now() - pickedAt < HOLD && pageIds().includes(picked) ? picked : homePage();
+}
+
+function pageLabel(id) {
+  const m = games.find((g) => gameId(g) === id);
+  return m ? `${m.home} contra ${m.away}` : id === "music" ? "Música" : "Reposo";
+}
+
+function countdown(start) {
+  const minutes = Math.max(0, Math.round((new Date(start) - Date.now()) / 60000));
+  if (!minutes) return "";
+  return minutes < 60 ? `FALTAN ${minutes} MIN` : `FALTAN ${Math.floor(minutes / 60)} H ${String(minutes % 60).padStart(2, "0")} MIN`;
+}
+
+// The rows of one side: the goals and cards once there are any, else the starting eleven when it is known.
+function sideRows(m, side) {
+  const d = m.details || {};
+  if ((d.events || []).length) return d.events.filter((e) => e.side === side).map((e) => ({ minute: e.minute, kind: e.kind, text: e.player || (e.kind === "goal" ? "Gol" : "Tarjeta") }));
+  return (d.lineups?.[side]?.players || []).map((p) => ({ minute: p.n, kind: "", text: p.name }));
+}
+
+// A side with more rows than fit rolls upwards slowly and without end; the list is drawn twice so the loop has no seam.
+// It is only redrawn when its rows change, so the roll never restarts on its own.
+const ROW_SECONDS = 2.4;
+const drawnRows = {};
+function drawRows(m) {
+  for (const side of ["home", "away"]) {
+    const rows = sideRows(m, side), signature = JSON.stringify(rows);
+    if (drawnRows[side] === signature) continue;
+    drawnRows[side] = signature;
+    const rolling = rows.length > PAGE_ROWS, list = $(`events-${side}`);
+    list.parentElement.classList.toggle("rolling", rolling);
+    list.style.setProperty("--roll", `${rows.length * ROW_SECONDS}s`);
+    list.replaceChildren(...(rolling ? [...rows, ...rows] : rows).map((e) => {
+      const row = document.createElement("li");
+      if (e.minute !== "") { const minute = document.createElement("b"); minute.textContent = e.minute; row.append(minute); }
+      if (e.kind) { const icon = document.createElement("i"); icon.className = `ev ${e.kind}`; row.append(icon); }
+      row.append(e.text);
+      return row;
+    }));
+  }
+}
+
+function drawGame(m) {
+  const id = gameId(m), d = m.details || {};
+  if (id !== shown) {
+    shown = id;
+    for (const side of ["home", "away"]) delete drawnRows[side];
     for (const [side, name, crest] of [["home", m.home, m.homeBadge], ["away", m.away, m.awayBadge]]) {
       $(`${side}-name`).textContent = name;
       if (crest) $(`${side}-crest`).src = crest; else $(`${side}-crest`).removeAttribute("src");
+      $(`${side}-badge`).hidden = Boolean(crest); // a team without a crest (a Counter-Strike side) gets its initials in a ring
+      $(`${side}-badge`).textContent = initials(name);
     }
     $("match-league").textContent = m.league || "";
   }
-  const d = m.details, over = d?.state === "post";
-  $("match-state").classList.toggle("live", m.live && !over);
-  $("match-state").textContent = over ? "FINAL" : m.live ? "EN VIVO" : `HOY ${startFormat.format(new Date(m.start))}`;
-  $("match-vs").textContent = d?.score ? `${d.score[0]} – ${d.score[1]}` : "VS";
-  const waiting = /half ?time/i.test(d?.status || "");
-  $("match-clock").textContent = over ? "" : waiting ? "ENTRETIEMPO" : d?.clock || "";
-  $("match-events").replaceChildren(...(d?.events || []).slice(0, 3).map((e) => {
-    const row = document.createElement("li"), icon = document.createElement("i"), minute = document.createElement("b"), team = document.createElement("span");
-    row.className = e.team === m.home ? "home" : "away"; // each event sits under its own team
-    icon.className = `ev ${e.kind}`;
-    minute.textContent = e.minute;
-    team.textContent = e.team.slice(0, 3).toUpperCase();
-    row.append(minute, icon, e.player || (e.kind === "goal" ? "Gol" : "Tarjeta"), team);
-    return row;
-  }));
+  $("match-page").textContent = m.venue || d.venue || ""; // the stadium (or the event, for a Counter-Strike series)
+  const over = isOver(m), live = m.live && !over;
+  $("match-state").classList.toggle("live", live);
+  $("match-state").textContent = over ? "FINAL" : live ? "EN VIVO" : `HOY ${startFormat.format(new Date(m.start))}`;
+  $("match-vs").textContent = d.score ? `${d.score[0]} – ${d.score[1]}` : "VS";
+  $("match-clock").textContent = over ? "" : live ? (/half ?time/i.test(d.status || "") ? "ENTRETIEMPO" : d.clock || "") : countdown(m.start);
+  for (const side of ["home", "away"]) $(`${side}-form`).textContent = d.lineups?.[side]?.formation || "";
+  drawRows(m);
 }
+
+function applyPage() {
+  const id = currentPage(), ids = pageIds(), m = games.find((g) => gameId(g) === id);
+  const changed = id !== page;
+  page = id;
+  const nav = $("pages");
+  if (nav.children.length !== ids.length || ids.some((x, i) => nav.children[i].dataset.page !== x)) {
+    nav.replaceChildren(...ids.map((x) => {
+      const dot = document.createElement("button");
+      dot.dataset.page = x;
+      dot.setAttribute("aria-label", pageLabel(x));
+      dot.addEventListener("click", () => pick(x));
+      return dot;
+    }));
+  }
+  for (const dot of nav.children) dot.classList.toggle("on", dot.dataset.page === id);
+  nav.hidden = ids.length < 2;
+  $("match").hidden = !m;
+  root.classList.toggle("match", Boolean(m));
+  const color = m ? colorOf(m) : "";
+  if (color) root.style.setProperty("--match-tone", color); else root.style.removeProperty("--match-tone");
+  if (m) drawGame(m); else shown = "";
+  if (changed) music(); // the player shows or hides with the page
+}
+
+function pick(id) {
+  picked = id;
+  pickedAt = Date.now();
+  applyPage();
+}
+
+// One empty or lost answer is not the end of the day's games: what is on the screen stays until three in a row agree (45 s).
+async function matchMode() {
+  let list;
+  try {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
+    list = (await (await fetch("/api/matches", { signal: stop.signal })).json()).filter?.((m) => m?.home) ?? [];
+    clearTimeout(timer);
+  } catch { return; } // a slow or lost answer keeps what is on the screen
+  if (!list.length && games.length && ++empty < 3) return;
+  empty = 0;
+  for (const m of list) { // just after a restart the details come a moment later: keep the ones already drawn
+    const before = games.find((g) => gameId(g) === gameId(m));
+    if (!m.details && before?.details) m.details = before.details;
+  }
+  games = list;
+  applyPage();
+}
+
+setInterval(applyPage, 5000); // keeps the countdown and the state fresh
+let swipe = null;
+addEventListener("pointerdown", (e) => { swipe = e.target.closest("button, #bar") ? null : { x: e.clientX, y: e.clientY, at: performance.now() }; });
+addEventListener("pointercancel", () => { swipe = null; });
+addEventListener("pointerup", (e) => {
+  if (!swipe) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, quick = performance.now() - swipe.at < 900;
+  swipe = null;
+  if (!quick || Math.abs(dx) < 60 || Math.abs(dy) > 70) return;
+  const ids = pageIds(), at = ids.indexOf(page), next = ids[at + (dx < 0 ? 1 : -1)]; // slide left for the next page, right for the previous
+  if (next) pick(next);
+});
 
 // The screen stays on only while visible. Against OLED burn-in: drift every minute, dim at night.
 function care() {

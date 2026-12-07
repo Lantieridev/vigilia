@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
 <title>Vigilia</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Michroma&family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Michroma&family=Inter:wght@400;600&family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Manrope:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="/static/css/moto.css">
 <body>
 <main id="stage">
@@ -26,6 +26,7 @@
     </div>
     <span class="lbl" id="deck">CASSETTE</span>
     <div class="win" id="tape"><img id="gif" alt="" hidden><img id="cover" alt="" hidden><div class="reel"></div><div class="reel"></div></div>
+    <nav id="pages" hidden aria-label="Páginas"></nav>
     <div id="side">
       <button id="knob" aria-label="Mantené apretada la perilla para sortear un disco">
         <svg viewBox="0 0 154 154"><circle cx="77" cy="77" r="74"/></svg><span></span>
@@ -46,13 +47,13 @@
     </div>
     <div class="win" id="video" hidden><div id="video-frame"></div></div>
     <div class="win" id="match" hidden>
-      <div class="row"><span class="lbl lit" id="match-state">EN VIVO</span><span class="lbl" id="match-league"></span></div>
+      <div class="row"><span class="lbl lit" id="match-state">EN VIVO</span><span class="lbl" id="match-page"></span><span class="lbl" id="match-league"></span></div>
       <div id="match-teams">
-        <figure><img id="home-crest" alt=""><figcaption id="home-name"></figcaption></figure>
+        <figure><img id="home-crest" alt=""><span class="badge" id="home-badge" hidden></span><figcaption id="home-name"></figcaption><small id="home-form"></small></figure>
         <div id="match-mid"><b id="match-vs">VS</b><small id="match-clock"></small></div>
-        <figure><img id="away-crest" alt=""><figcaption id="away-name"></figcaption></figure>
+        <figure><img id="away-crest" alt=""><span class="badge" id="away-badge" hidden></span><figcaption id="away-name"></figcaption><small id="away-form"></small></figure>
       </div>
-      <ol id="match-events" aria-label="Goles y tarjetas"></ol>
+      <div id="match-events" aria-label="Goles y tarjetas"><div class="events home"><ol id="events-home"></ol></div><div class="events away"><ol id="events-away"></ol></div></div>
     </div>
     <div class="win" id="phrase" hidden>
       <div class="row"><span class="lbl lit">MENSAJE</span><span class="lbl" id="clock"></span></div>
