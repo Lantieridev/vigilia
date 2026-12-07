@@ -191,6 +191,10 @@ html.match #side, html.match #dial { display: none; }
 #match-mid { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 #match-vs { font: 800 58px Fraunces, serif; color: var(--accent); text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent); line-height: 1; }
 #match-clock { font: 800 13px Manrope, sans-serif; letter-spacing: .14em; color: var(--soft); text-transform: uppercase; min-height: 14px; }
+#match-next { display: grid; justify-items: center; gap: 2px; margin-top: 6px; }
+#match-next[hidden] { display: none; }
+#match-next i { font: normal 7px Michroma, sans-serif; letter-spacing: .24em; color: #6d7076; }
+#match-next em { font: 600 11px Manrope, sans-serif; font-style: normal; color: #b9b3a6; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #match-state.live { color: #ff5a4d; }
 #match-state.live::before { content: "● "; animation: blink 1.4s steps(2) infinite; }
 #match-events { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; margin-top: 10px; font: 500 15px Manrope, sans-serif; }

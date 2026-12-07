@@ -304,6 +304,15 @@ function drawRows(m) {
   }
 }
 
+const nextFormat = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Cordoba" });
+// When the same page plays again: the other side's name and the day and hour, e.g. "Racing · mar 10 dic 20:00".
+function nextGame(m) {
+  const t = m.then;
+  if (!t?.start) return "";
+  const mine = m.key === "argentina" ? (n) => n === "Argentina" : (n) => /river/i.test(n);
+  return `${mine(t.home) ? t.away : t.home} · ${nextFormat.format(new Date(t.start)).replace(/[.,]/g, "")}`;
+}
+
 function drawGame(m) {
   const id = gameId(m), d = m.details || {};
   if (id !== shown) {
@@ -324,6 +333,9 @@ function drawGame(m) {
   $("match-vs").textContent = d.score ? `${d.score[0]} – ${d.score[1]}` : "VS";
   $("match-clock").textContent = over ? "" : live ? (/half ?time/i.test(d.status || "") ? "ENTRETIEMPO" : d.clock || "") : countdown(m.start);
   for (const side of ["home", "away"]) $(`${side}-form`).textContent = d.lineups?.[side]?.formation || "";
+  const next = nextGame(m);
+  $("match-next").hidden = !next;
+  $("match-next-text").textContent = next;
   drawRows(m);
 }
 
