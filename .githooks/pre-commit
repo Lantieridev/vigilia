@@ -5,3 +5,4 @@ sh "$(git rev-parse --show-toplevel)/.githooks/secrets.sh"
 cd "$(git rev-parse --show-toplevel)"
 for file in web/js/*.js; do node --check "$file"; done
 python -m unittest discover -s tests
+node --test tests/js/*.test.js

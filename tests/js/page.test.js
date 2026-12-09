@@ -1,0 +1,168 @@
+// Runs web/js/boot.js and web/js/moto.js against a small fake page, to pin what the screen does with the settings
+// and the keyboard without a browser.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const WEB = path.join(__dirname, "..", "..", "web", "js");
+const read = (name) => fs.readFileSync(path.join(WEB, name), "utf8");
+
+class El {
+  constructor(id) {
+    this.id = id; this.textContent = ""; this.innerHTML = ""; this.hidden = false; this.dataset = {}; this.children = [];
+    this.attrs = {}; this.handlers = {}; this.style = { setProperty() {}, removeProperty() {} }; this.firstChild = { style: {} };
+    const on = new Set();
+    this.classList = { add: (c) => on.add(c), remove: (c) => on.delete(c), contains: (c) => on.has(c), toggle: (c, f) => (f === undefined ? !on.delete(c) && on.add(c) : f ? on.add(c) : on.delete(c)) };
+    this.parentElement = { classList: this.classList };
+  }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  addEventListener(type, fn) { (this.handlers[type] ||= []).push(fn); }
+  fire(type, event = {}) { for (const fn of this.handlers[type] || []) fn({ preventDefault() {}, ...event }); }
+  querySelector() { return new El("q"); }
+  replaceChildren(...kids) { this.children = kids; }
+  append() {}
+  getBoundingClientRect() { return { left: 0, width: 100 }; }
+  setPointerCapture() {}
+  closest() { return null; }
+}
+
+function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z") } = {}) {
+  const els = new Map(), timers = [], sent = [];
+  const get = (id) => els.get(id) || (els.set(id, new El(id)), els.get(id));
+  const document = {
+    getElementById: get, querySelectorAll: () => [], hidden: false, fonts: { ready: { then() {} } },
+    documentElement: get("root"), createElement: (tag) => new El(tag), head: { append() {} },
+  };
+  const fetch = async (url, init = {}) => {
+    sent.push([String(url), init.method || "GET", init.body]);
+    const body = answers[String(url).split("?")[0]];
+    return { ok: body !== undefined, json: async () => { if (body === undefined) throw new Error("no"); return body; } };
+  };
+  const listeners = {};
+  const sandbox = {
+    document, fetch, console, Intl, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
+    Math, JSON, Promise, Number, String, Object, Array, Set, Map, RegExp, Error, parseInt, parseFloat, isNaN,
+    setInterval: (fn, ms) => timers.push([fn, ms]), setTimeout: (fn, ms) => { timers.push([fn, ms, "once"]); return timers.length; }, clearTimeout() {}, clearInterval() {},
+    localStorage: { getItem: () => null, setItem() {} }, navigator: {}, screen: {}, performance: { now: () => 0 },
+    innerWidth: 900, innerHeight: 400, MutationObserver: class { observe() {} }, ResizeObserver: class { observe() {} },
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+    addEventListener: (type, fn) => (listeners[type] ||= []).push(fn), dispatchEvent: () => {},
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  return { sandbox, els, get, timers, sent, listeners, run: (code) => vm.runInContext(code, sandbox) };
+}
+
+const withSettings = (p, sent) => {
+  p.run(read("lib.js"));
+  p.sandbox.VIGILIA = p.sandbox.VigiliaLib.settings(sent);
+  p.sandbox.t = p.sandbox.VigiliaLib.translator(p.sandbox.VIGILIA.lang);
+};
+const tick = () => new Promise((done) => setImmediate(done));
+
+test("boot: asks for /config.json, applies the language to the page and falls back to the defaults", async () => {
+  const p = page({ answers: { "/config.json": { lang: "es", locale: "es-AR" } } });
+  const label = Object.assign(new El("l"), { dataset: { t: "mail" } });
+  const html = Object.assign(new El("h"), { dataset: { tHtml: "hint" } });
+  const aria = Object.assign(new El("a"), { dataset: { tLabel: "previous" } });
+  p.sandbox.document.querySelectorAll = (sel) => (sel === "[data-t]" ? [label] : sel === "[data-t-html]" ? [html] : sel === "[data-t-label]" ? [aria] : []);
+  p.run(read("lib.js"));
+  p.run(read("boot.js"));
+  await tick(); await tick();
+  assert.equal(p.sandbox.VIGILIA.lang, "es");
+  assert.equal(label.textContent, "CORREO");
+  assert.match(html.innerHTML, /PERILLA/);
+  assert.equal(aria.attrs["aria-label"], "Anterior");
+  assert.equal(p.sandbox.document.documentElement.lang, "es");
+
+  const down = page(); // no /config.json: the server is not ours to configure
+  down.sandbox.document.querySelectorAll = () => [label];
+  down.run(read("lib.js"));
+  down.run(read("boot.js"));
+  await tick(); await tick();
+  assert.equal(down.sandbox.VIGILIA.lang, "en");
+  assert.equal(label.textContent, "MAIL");
+});
+
+function started(sent = {}, answers = {}) {
+  const p = page({ answers });
+  withSettings(p, sent);
+  p.run(read("moto.js"));
+  return p;
+}
+
+test("moto: the clock follows the locale of the settings", () => {
+  const en = started({ locale: "en-US", timezone: "UTC" });
+  assert.match(en.get("date").textContent, /Thu/);
+  const es = started({ locale: "es-AR", timezone: "UTC" });
+  assert.match(es.get("date").textContent, /jue/);
+  assert.equal(es.get("hm").textContent, "12:00");
+});
+
+test("moto: the idle box speaks the language of the settings", async () => {
+  const state = { mail: 2, agents: 1, problems: [], reminders: [{ when: "2026-12-10T15:30", task: "Call" }] };
+  const en = started({}, { "/api/state": state });
+  await tick(); await tick();
+  assert.equal(en.get("reminder").textContent, "NEXT · 15:30 Call");
+  assert.equal(en.get("status").textContent, "● ALL CLEAR");
+  const es = started({ lang: "es" }, { "/api/state": state });
+  await tick(); await tick();
+  assert.equal(es.get("reminder").textContent, "PRÓXIMO · 15:30 Call");
+  assert.equal(es.get("status").textContent, "● TODO EN ORDEN");
+});
+
+test("moto: a server that is down is said in the language of the settings", async () => {
+  const p = started({ lang: "es" });
+  await tick(); await tick();
+  assert.equal(p.get("server").textContent, "SIN CONEXIÓN");
+  assert.equal(p.get("status").textContent, "▲ SIN CONEXIÓN CON EL SERVIDOR");
+});
+
+test("moto: the weather only asks for a forecast where there is a place", async () => {
+  const none = started({}, { "/api/state": { reminders: [], problems: [] } });
+  await tick(); await tick();
+  assert.equal(none.sent.some(([url]) => url.includes("open-meteo")), false);
+  const set = started({ place: { lat: 40.4, lon: -3.7 } }, { "/api/state": { reminders: [], problems: [] },
+    "https://api.open-meteo.com/v1/forecast": { current: { temperature_2m: 20.4, weather_code: 0 }, daily: { temperature_2m_max: [25], temperature_2m_min: [11] } } });
+  await tick(); await tick(); await tick();
+  const call = set.sent.find(([url]) => url.includes("open-meteo"));
+  assert.match(call[0], /latitude=40\.4&longitude=-3\.7/);
+  assert.equal(set.get("sky").textContent, "20° Clear · ↑25° ↓11°");
+});
+
+test("moto: the time bar is a keyboard slider with ARIA values that follow the song", async () => {
+  const song = { playing: true, title: "T", artist: "A", album: "B", track: 1, cover: "", duration: 200, position: 50 };
+  const p = started({}, { "/api/playing": song, "/api/state": { reminders: [], problems: [] } });
+  await tick(); await tick();
+  const bar = p.get("bar");
+  assert.equal(bar.attrs["aria-valuemin"], "0");
+  assert.equal(bar.attrs["aria-valuemax"], "200");
+  assert.equal(bar.attrs["aria-valuenow"], "50");
+  assert.equal(bar.attrs["aria-valuetext"], "0:50 of 3:20");
+
+  let ignored = false;
+  bar.fire("keydown", { key: "x", preventDefault() { ignored = true; } });
+  assert.equal(ignored, false); // not a slider key: left alone
+  bar.fire("keydown", { key: "ArrowRight" });
+  bar.fire("keydown", { key: "ArrowRight" });
+  assert.equal(bar.attrs["aria-valuenow"], "60"); // two presses, 5 s each
+  const seek = p.timers.find(([, ms, kind]) => ms === 350 && kind === "once");
+  assert.ok(seek, "the order is sent after the last key, not after each");
+  seek[0]();
+  assert.deepEqual(p.sent.filter(([url]) => url === "/api/command").map(([, method, body]) => [method, body]), [["POST", "seek:60"]]);
+  bar.fire("keydown", { key: "Home" });
+  assert.equal(bar.attrs["aria-valuenow"], "0");
+  bar.fire("keydown", { key: "End" });
+  assert.equal(bar.attrs["aria-valuenow"], "200");
+});
+
+test("moto: the bar ignores the keyboard while nothing plays", async () => {
+  const p = started({}, { "/api/state": { reminders: [], problems: [] } });
+  await tick();
+  let handled = false;
+  p.get("bar").fire("keydown", { key: "ArrowRight", preventDefault() { handled = true; } });
+  assert.equal(handled, false);
+});

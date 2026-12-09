@@ -1,4 +1,6 @@
 import json
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -115,6 +117,14 @@ class WebTest(unittest.TestCase):
         self.assertEqual(page["teams"][0], {"key": "river", "name": "River Plate", "match": "river", "color": "#e4202c"})
         self.assertNotIn("calendar", page)
         self.assertNotIn("135171", json.dumps(page))
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node.js")
+class PageDefaultsTest(unittest.TestCase):
+    def test_the_page_defaults_match_the_ones_in_config_py(self):
+        script = 'process.stdout.write(JSON.stringify(require("./web/js/lib.js").DEFAULTS))'
+        out = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), config.web(config.DEFAULTS))
 
 
 if __name__ == "__main__":
