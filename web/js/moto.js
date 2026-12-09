@@ -186,8 +186,8 @@ async function showAlbum(p) {
   const write = (year) => {
     $("album").textContent = [p.album, year || "", p.track ? t("track", { n: p.track }) : ""].filter(Boolean).join(" · ");
   };
-  write(years.get(`year:${key}`));
-  const year = await yearOf(p.artist, p.album);
+  write(p.year || years.get(`year:${key}`));
+  const year = p.year || await yearOf(p.artist, p.album); // a server that knows the year spares the MusicBrainz lookup
   if (key !== current || !$("idle").hidden) return;
   write(year);
   if (!root.classList.contains("tuning")) point(year);

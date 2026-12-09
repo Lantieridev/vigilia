@@ -14,6 +14,7 @@ Thanks for your interest. Small, focused changes are the easiest to review.
 ```sh
 for f in web/js/*.js; do node --check "$f"; done
 python -m unittest discover -s tests
+node --test tests/js/*.test.js
 ```
 
 Enable the versioned git hooks once per clone. They scan staged files for secrets and run a quick build check before each commit:

@@ -71,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             if MODE != "music":
                 return self.reply({"playing": False})
             return self.reply({"playing": True, "title": TITLE, "artist": ARTIST,
-                               "album": "Demo Tape", "track": 2, "cover": "/cover.jpg",
+                               "album": "Demo Tape", "year": 1998, "track": 2, "cover": "/cover.jpg",
                                "duration": 238, "position": 96})
         if path == "/api/lyrics":  # made-up placeholder lines, one every six seconds, so the demo shows how they follow the song
             lines = [[78 + 6 * n, f"Sample lyric line {n + 1}"] for n in range(12)] if MODE == "music" else []

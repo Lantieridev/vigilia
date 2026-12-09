@@ -91,7 +91,7 @@ class DemoServerTest(unittest.TestCase):
     def test_music_mode_plays_a_track_and_other_modes_do_not(self):
         demo_server.MODE = "music"
         playing = json.loads(self.get("/api/playing")[2])
-        self.assertEqual((playing["playing"], playing["track"], playing["position"]), (True, 2, 96))
+        self.assertEqual((playing["playing"], playing["track"], playing["position"], playing["year"]), (True, 2, 96, 1998))
         self.assertEqual(self.get("/cover.jpg")[1], "image/jpeg")
         demo_server.MODE = "clock"
         self.assertEqual(json.loads(self.get("/api/playing")[2]), {"playing": False})

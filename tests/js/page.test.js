@@ -166,3 +166,11 @@ test("moto: the bar ignores the keyboard while nothing plays", async () => {
   p.get("bar").fire("keydown", { key: "ArrowRight", preventDefault() { handled = true; } });
   assert.equal(handled, false);
 });
+
+test("moto: a year sent by the server is shown without asking MusicBrainz", async () => {
+  const song = { playing: true, title: "T", artist: "A", album: "B", year: 1998, track: 2, cover: "", duration: 200, position: 5 };
+  const p = started({}, { "/api/playing": song, "/api/state": { reminders: [], problems: [] } });
+  await tick(); await tick(); await tick();
+  assert.equal(p.get("album").textContent, "B · 1998 · track 2");
+  assert.equal(p.sent.some(([url]) => url.includes("musicbrainz")), false);
+});
