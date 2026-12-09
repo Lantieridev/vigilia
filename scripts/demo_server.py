@@ -23,6 +23,7 @@ MODES = ("music", "clock", "message", "outage", "match")
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 MODE = ARGS[0] if ARGS and ARGS[0] in MODES else "music"
 CFG = copy.deepcopy(config.DEFAULTS)  # replaced by the settings file when run as a script
+PLAYBACK = {"paused": False, "track": 2, "position": 96}
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
          ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ttf": "font/ttf"}
 PHRASE = "Small steps, taken daily."
@@ -70,9 +71,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/playing":
             if MODE != "music":
                 return self.reply({"playing": False})
-            return self.reply({"playing": True, "title": TITLE, "artist": ARTIST,
-                               "album": "Demo Tape", "year": 1998, "track": 2, "cover": "/cover.jpg",
-                               "duration": 238, "position": 96})
+            return self.reply({"playing": True, "paused": PLAYBACK["paused"], "title": TITLE, "artist": ARTIST,
+                               "album": "Demo Tape", "year": 1998, "track": PLAYBACK["track"], "cover": "/cover.jpg",
+                               "duration": 238, "position": PLAYBACK["position"]})
         if path == "/api/lyrics":  # made-up placeholder lines, one every six seconds, so the demo shows how they follow the song
             lines = [[78 + 6 * n, f"Sample lyric line {n + 1}"] for n in range(12)] if MODE == "music" else []
             return self.reply({"key": f"{ARTIST}|{TITLE}", "ready": True, "lines": lines})
@@ -90,6 +91,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(file.read_bytes(), TYPES.get(file.suffix, "application/octet-stream"))
         self.send_response(404)
         self.end_headers()
+
+    def do_POST(self):
+        path = self.path.partition("?")[0]
+        if path != "/api/command":
+            self.send_response(404)
+            self.end_headers()
+            return
+        length = int(self.headers.get("Content-Length") or 0)
+        action = self.rfile.read(length).decode("utf-8", errors="replace").strip()
+        if action == "toggle":
+            PLAYBACK["paused"] = not PLAYBACK["paused"]
+        elif action == "next":
+            PLAYBACK["track"] += 1
+            PLAYBACK["position"] = 0
+        elif action == "previous":
+            PLAYBACK["track"] = max(1, PLAYBACK["track"] - 1)
+            PLAYBACK["position"] = 0
+        elif action.startswith("seek:"):
+            try:
+                PLAYBACK["position"] = max(0, min(238, int(float(action.split(":", 1)[1]))))
+            except ValueError:
+                pass
+        return self.reply({"ok": True, "action": action})
 
 
 def settings_path(argv):
