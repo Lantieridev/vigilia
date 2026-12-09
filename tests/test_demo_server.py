@@ -37,6 +37,39 @@ class DemoServerTest(unittest.TestCase):
         conn.close()
         return res.status, res.getheader("Content-Type"), body
 
+    def post(self, path, body=b""):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request("POST", path, body=body, headers={"Content-Length": str(len(body))})
+        res = conn.getresponse()
+        data = res.read()
+        conn.close()
+        return res.status, res.getheader("Content-Type"), data
+
+    def test_post_command_updates_playback_state_and_returns_ok(self):
+        demo_server.MODE = "music"
+        status, _, body = self.post("/api/command", b"toggle")
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["ok"])
+        playing = json.loads(self.get("/api/playing")[2])
+        self.assertTrue(playing["paused"])
+
+        self.post("/api/command", b"toggle")
+        self.post("/api/command", b"seek:120")
+        playing = json.loads(self.get("/api/playing")[2])
+        self.assertFalse(playing["paused"])
+        self.assertEqual(playing["position"], 120)
+
+        self.post("/api/command", b"next")
+        playing = json.loads(self.get("/api/playing")[2])
+        self.assertEqual(playing["track"], 3)
+
+        self.post("/api/command", b"previous")
+        playing = json.loads(self.get("/api/playing")[2])
+        self.assertEqual(playing["track"], 2)
+
+        status, _, _ = self.post("/api/unknown", b"")
+        self.assertEqual(status, 404)
+
     def test_the_match_mode_serves_a_game_with_the_next_one_and_the_others_serve_none(self):
         demo_server.MODE = "match"
         games = json.loads(self.get("/api/matches")[2])
