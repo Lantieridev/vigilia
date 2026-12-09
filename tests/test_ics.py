@@ -36,6 +36,11 @@ class TestCalendar(unittest.TestCase):
         result = calendar(games, now=FIXED_NOW)
         self.assertIn("DTSTART:20261210T200000Z\r\n", result)
 
+    def test_calendar_advertises_six_hour_refresh_interval(self):
+        result = calendar([], now=FIXED_NOW)
+        self.assertIn("REFRESH-INTERVAL;VALUE=DURATION:PT6H\r\n", result)
+        self.assertIn("X-PUBLISHED-TTL:PT6H\r\n", result)
+
     def test_full_output_exact_match(self):
         games = [
             {
@@ -58,6 +63,8 @@ class TestCalendar(unittest.TestCase):
                 "CALSCALE:GREGORIAN",
                 "METHOD:PUBLISH",
                 "X-WR-CALNAME:Fixtures",
+                "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
+                "X-PUBLISHED-TTL:PT6H",
                 "BEGIN:VEVENT",
                 f"UID:{expected_uid}",
                 "DTSTAMP:20261201T120000Z",
@@ -191,6 +198,8 @@ class TestCalendar(unittest.TestCase):
                 "CALSCALE:GREGORIAN",
                 "METHOD:PUBLISH",
                 "X-WR-CALNAME:Fixtures",
+                "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
+                "X-PUBLISHED-TTL:PT6H",
                 "END:VCALENDAR",
                 "",
             ]
