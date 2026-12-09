@@ -1,8 +1,11 @@
 // Hi-fi deck screen fed by the phone's own server (/api/state) and Open-Meteo.
+// boot.js loads this after the settings (window.VIGILIA), the strings (window.t) and lib.js (window.VigiliaLib).
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
-const time = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
-const day = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", month: "short" });
+const lib = window.VigiliaLib, CFG = window.VIGILIA, t = window.t;
+const zone = CFG.timezone ? { timeZone: CFG.timezone } : {};
+const time = new Intl.DateTimeFormat(CFG.locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", ...zone });
+const day = new Intl.DateTimeFormat(CFG.locale, { weekday: "short", day: "numeric", month: "short", ...zone });
 let cutSince = null;
 
 function tick() {
@@ -11,7 +14,7 @@ function tick() {
   $("date").textContent = day.format(new Date()).replace(/[.,]/g, "");
   if (!cutSince) return;
   const min = Math.max(0, Math.floor((Date.now() - Date.parse(cutSince)) / 60000));
-  $("since").textContent = `SIN LUZ · hace ${min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`}`;
+  $("since").textContent = t("powerOutFor", { time: lib.elapsed(min) });
 }
 
 // Problems show in the idle box and, while music plays, under the track.
@@ -26,33 +29,34 @@ async function refresh() {
     const d = await (await fetch("/api/state")).json();
     cutSince = d.outage ? d.since || null : null;
     root.classList.toggle("outage", Boolean(d.outage));
-    $("server").textContent = "CONECTADO";
+    $("server").textContent = t("connected");
     $("server").classList.remove("bad");
     if (d.outage) return tick();
     $("mail").textContent = d.mail ?? "—";
     $("agents").textContent = d.agents ?? "—";
     $("mini").textContent = `✉ ${d.mail ?? "—"} · ⚙ ${d.agents ?? "—"} · ${$("hm").textContent}`;
     const next = d.reminders[0];
-    $("reminder").textContent = next ? `PRÓXIMO · ${next.when.slice(11, 16)} ${next.task}` : "SIN RECORDATORIOS";
-    $("up-what").textContent = next ? `${next.when.slice(11, 16)} · ${next.task}` : "Nada anotado";
-    report(d.problems.length ? `▲ ${d.problems.join("; ")}` : "● TODO EN ORDEN", d.problems.length > 0);
+    $("reminder").textContent = next ? `${t("next")} · ${next.when.slice(11, 16)} ${next.task}` : t("noReminders");
+    $("up-what").textContent = next ? `${next.when.slice(11, 16)} · ${next.task}` : t("nothingNoted");
+    report(d.problems.length ? `▲ ${d.problems.join("; ")}` : t("allGood"), d.problems.length > 0);
   } catch {
-    report("▲ SIN CONEXIÓN CON EL SERVIDOR", true);
-    $("server").textContent = "SIN CONEXIÓN";
+    report(t("serverDown"), true);
+    $("server").textContent = t("disconnected");
     $("server").classList.add("bad");
   }
 }
 
-const KINDS = [[0, "Despejado"], [3, "Nublado"], [48, "Niebla"], [67, "Lluvia"], [77, "Nieve"], [82, "Chaparrones"], [86, "Nieve"], [99, "Tormenta"]];
-
+// The weather shows only where there is a place: the server's own (/api/state) or the one in the settings.
 async function weather() {
   try {
-    const [lat, lon] = (await (await fetch("/api/state")).json()).place; // set by the private server
+    const sent = (await (await fetch("/api/state")).json()).place;
+    const [lat, lon] = sent || (CFG.place ? [CFG.place.lat, CFG.place.lon] : []);
+    if (lat === undefined) return;
     const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
       "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min" +
       "&forecast_days=1&timezone=auto")).json();
     const now = w.current;
-    const [, label] = KINDS.find(([max]) => now.weather_code <= max);
+    const label = lib.skyLabel(now.weather_code, t("sky"));
     $("sky").textContent = `${Math.round(now.temperature_2m)}° ${label} · ↑${Math.round(w.daily.temperature_2m_max[0])}° ` +
       `↓${Math.round(w.daily.temperature_2m_min[0])}°`;
   } catch { /* keep the last reading */ }
@@ -78,16 +82,7 @@ function endPhrase() {
 }
 
 const VOICES = ["big", "thin", "box-line"];
-// Splits a phrase into short lines of whole words.
-function wrap(text) {
-  const lines = [""];
-  for (const word of text.split(/\s+/)) {
-    const last = lines[lines.length - 1];
-    if (last && `${last} ${word}`.length > 18) lines.push(word);
-    else lines[lines.length - 1] = last ? `${last} ${word}` : word;
-  }
-  return lines;
-}
+const wrap = lib.wrap;
 
 async function phrase() {
   try {
@@ -151,8 +146,7 @@ $("cover").addEventListener("load", () => {
 });
 
 // Music playing on the PC replaces the clock; its cover replaces the GIF.
-const two = (n) => String(n).padStart(2, "0");
-const clockOf = (s) => (s < 3600 ? `${Math.floor(s / 60)}` : `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}`) + `:${two(s % 60)}`;
+const clockOf = lib.clockOf;
 let song = {};
 // Advances every second between reports, so the bar does not jump.
 function progress() {
@@ -161,6 +155,7 @@ function progress() {
   $("bar").firstChild.style.width = `${(100 * at) / song.duration}%`;
   $("pos").textContent = clockOf(at);
   $("dur").textContent = clockOf(song.duration);
+  for (const [name, value] of Object.entries(lib.sliderValues(at, song.duration, (pos, dur) => t("sliderText", { pos, dur })))) $("bar").setAttribute(name, value);
 }
 
 // Release year from MusicBrainz (only artist and album are sent), remembered on the phone.
@@ -189,7 +184,7 @@ let current = "";
 async function showAlbum(p) {
   const key = (current = `${p.artist}|${p.album}`);
   const write = (year) => {
-    $("album").textContent = [p.album, year || "", p.track ? `tema ${p.track}` : ""].filter(Boolean).join(" · ");
+    $("album").textContent = [p.album, year || "", p.track ? t("track", { n: p.track }) : ""].filter(Boolean).join(" · ");
   };
   write(years.get(`year:${key}`));
   const year = await yearOf(p.artist, p.album);
@@ -240,7 +235,7 @@ async function music() {
   try { p = await (await fetch("/api/playing")).json(); } catch { /* back to idle */ }
   const paused = !p.playing && Date.now() < holdUntil;
   $("toggle").classList.toggle("paused", paused);
-  $("state").textContent = paused ? "⏸︎ EN PAUSA" : "▶︎ SONANDO";
+  $("state").textContent = paused ? t("paused") : t("playing");
   if (paused) { song.duration = 0; return; }
   const playing = Boolean(p.playing), on = playing && !idleHeld(), covered = on && Boolean(p.cover) && Boolean(p.artist);
   realMusic = playing && Boolean(p.artist);
@@ -273,24 +268,20 @@ async function music() {
   progress();
 }
 
-// Pages: the player (when a song plays), the idle screen and one page per game of today, River first and then the national team.
-// The phone asks its own panel (/api/matches), which keeps the fixtures of River, Argentina and ~/matches.json.
-const startFormat = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Cordoba" });
-const COLORS = [[/river/i, "#e4202c"], [/argentina/i, "#74acdf"]]; // a game of these teams wears their colours
-const colorOf = (m) => COLORS.find(([pattern]) => pattern.test(`${m.home} ${m.away}`))?.[1] || "";
+// Pages: the player (when a song plays), the idle screen and one page per game of today, in the order the server lists them.
+// The phone asks its own panel (/api/matches); a game of a team in the settings (teams) wears that team's colour.
+const startFormat = new Intl.DateTimeFormat(CFG.locale, { hour: "2-digit", minute: "2-digit", hour12: false, ...zone });
+const colorOf = (m) => lib.colorOf(CFG.teams, m);
 const PAGE_ROWS = 5;
 const HOLD = 120000; // a page picked by hand stays two minutes, then the home page comes back on its own
 let games = [], empty = 0, picked = "", pickedAt = 0, shown = "";
-const initials = (name) => {
-  const words = name.trim().split(/\s+/);
-  return /\d/.test(words[0]) ? words[0].toUpperCase() : words.map((w) => w[0]).join("").slice(0, 3).toUpperCase();
-};
+const initials = lib.initials;
 const gameId = (m) => `${m.key}|${m.start}`;
 const isOver = (m) => m.over || m.details?.state === "post"; // the clock says so, or ESPN does
 const pageIds = () => [...(realMusic ? ["music"] : []), "idle", ...games.map(gameId)];
 
 function homePage() {
-  const live = games.find((m) => m.live && !isOver(m)); // during a game its page is the home page; River comes first
+  const live = games.find((m) => m.live && !isOver(m)); // during a game its page is the home page; the first listed comes first
   return live ? gameId(live) : realMusic ? "music" : "idle";
 }
 
@@ -300,19 +291,18 @@ function currentPage() {
 
 function pageLabel(id) {
   const m = games.find((g) => gameId(g) === id);
-  return m ? `${m.home} contra ${m.away}` : id === "music" ? "Música" : "Reposo";
+  return m ? t("versus", { home: m.home, away: m.away }) : id === "music" ? t("pageMusic") : t("pageIdle");
 }
 
 function countdown(start) {
-  const minutes = Math.max(0, Math.round((new Date(start) - Date.now()) / 60000));
-  if (!minutes) return "";
-  return minutes < 60 ? `FALTAN ${minutes} MIN` : `FALTAN ${Math.floor(minutes / 60)} H ${String(minutes % 60).padStart(2, "0")} MIN`;
+  const left = lib.until(start, Date.now());
+  return left && t("countdown", { time: left });
 }
 
 // The rows of one side: the goals and cards once there are any, else the starting eleven when it is known.
 function sideRows(m, side) {
   const d = m.details || {};
-  if ((d.events || []).length) return d.events.filter((e) => e.side === side).map((e) => ({ minute: e.minute, kind: e.kind, text: e.player || (e.kind === "goal" ? "Gol" : "Tarjeta") }));
+  if ((d.events || []).length) return d.events.filter((e) => e.side === side).map((e) => ({ minute: e.minute, kind: e.kind, text: e.player || (e.kind === "goal" ? t("goal") : t("card")) }));
   return (d.lineups?.[side]?.players || []).map((p) => ({ minute: p.n, kind: "", text: p.name }));
 }
 
@@ -338,12 +328,12 @@ function drawRows(m) {
   }
 }
 
-const nextFormat = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Argentina/Cordoba" });
+const nextFormat = new Intl.DateTimeFormat(CFG.locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, ...zone });
 // When the same page plays again: the other side's name and the day and hour, e.g. "Racing · mar 10 dic 20:00".
 function nextGame(m) {
   const t = m.then;
   if (!t?.start) return "";
-  const mine = m.key === "argentina" ? (n) => n === "Argentina" : (n) => /river/i.test(n);
+  const mine = (n) => lib.isMine(CFG.teams, m.key, n);
   return `${mine(t.home) ? t.away : t.home} · ${nextFormat.format(new Date(t.start)).replace(/[.,]/g, "")}`;
 }
 
@@ -363,9 +353,9 @@ function drawGame(m) {
   $("match-page").textContent = m.venue || d.venue || ""; // the stadium (or the event, for a Counter-Strike series)
   const over = isOver(m), live = m.live && !over;
   $("match-state").classList.toggle("live", live);
-  $("match-state").textContent = over ? "FINAL" : live ? "EN VIVO" : `HOY ${startFormat.format(new Date(m.start))}`;
-  $("match-vs").textContent = d.score ? `${d.score[0]} – ${d.score[1]}` : "VS";
-  $("match-clock").textContent = over ? "" : live ? (/half ?time/i.test(d.status || "") ? "ENTRETIEMPO" : d.clock || "") : countdown(m.start);
+  $("match-state").textContent = over ? t("final") : live ? t("live") : t("today", { time: startFormat.format(new Date(m.start)) });
+  $("match-vs").textContent = d.score ? `${d.score[0]} – ${d.score[1]}` : t("vs");
+  $("match-clock").textContent = over ? "" : live ? (/half ?time/i.test(d.status || "") ? t("halftime") : d.clock || "") : countdown(m.start);
   for (const side of ["home", "away"]) $(`${side}-form`).textContent = d.lineups?.[side]?.formation || "";
   const next = nextGame(m);
   $("match-next").hidden = !next;
@@ -439,7 +429,7 @@ function care() {
   const [h, m] = time.format(new Date()).split(":").map(Number);
   const t = h * 60 + m;
   $("panel").style.translate = `${(t % 7) - 3}px ${(Math.floor(t / 7) % 5) - 2}px`;
-  root.classList.toggle("night", h >= 23 || h < 8);
+  root.classList.toggle("night", lib.isNight(h, CFG.night));
 }
 const awake = () => navigator.wakeLock?.request("screen").catch(() => {});
 const fit = () => root.style.setProperty("--scale", Math.min(innerWidth / 900, innerHeight / 400));
@@ -481,7 +471,7 @@ function stopTuning(message) {
 function draw() {
   stopTuning();
   root.classList.add("tuning");
-  hint.textContent = "SINTONIZANDO";
+  hint.textContent = t("tuning");
   const was = $("title").textContent;
   const until = Date.now() + 25000;
   let at = Math.floor($("years").children.length / 2), way = 1;
@@ -503,7 +493,7 @@ function draw() {
     }
   }, 200);
   tuning = { stop: () => { clearInterval(mover); clearInterval(watcher); } };
-  send("draw").then((ok) => { if (!ok) stopTuning("NO PUDE PEDIRLO"); });
+  send("draw").then((ok) => { if (!ok) stopTuning(t("tuneFail")); });
 }
 $("knob").addEventListener("pointerdown", () => {
   $("knob").classList.add("holding");
@@ -538,11 +528,27 @@ $("bar").addEventListener("pointerdown", (event) => {
   scrub(event);
 });
 $("bar").addEventListener("pointermove", (event) => { if (scrubbing) scrub(event); });
+const commitSeek = () => {
+  dispatchEvent(new CustomEvent("deckseek", { detail: song.position })); // the picture jumps at once
+  send(`seek:${song.position}`);
+};
 $("bar").addEventListener("pointerup", () => {
   if (!scrubbing) return;
   scrubbing = false;
-  dispatchEvent(new CustomEvent("deckseek", { detail: song.position })); // the picture jumps at once
-  send(`seek:${song.position}`);
+  commitSeek();
+});
+// The bar is a slider: arrows move it 5 s, Page keys 30 s, Home and End go to the ends. Keys in a row send one order.
+let keyed;
+$("bar").addEventListener("keydown", (event) => {
+  if (!song.duration) return;
+  const target = lib.seekTarget(event.key, song.position + Math.floor((Date.now() - song.seen) / 1000), song.duration);
+  if (target === null) return;
+  event.preventDefault();
+  song = { ...song, position: target, seen: Date.now() };
+  seekUntil = Date.now() + 8000;
+  progress();
+  clearTimeout(keyed);
+  keyed = setTimeout(commitSeek, 350);
 });
 
 // Key icons drawn with the same dots as the level meter.
@@ -558,7 +564,7 @@ for (const icon of document.querySelectorAll("[data-led]")) {
 // Tapping the sleeve plays that whole record from its first track.
 $("cover").addEventListener("click", () => {
   if (!root.classList.contains("music")) return;
-  $("state").textContent = "PONIENDO EL DISCO";
+  $("state").textContent = t("loadingRecord");
   send("album");
 });
 
