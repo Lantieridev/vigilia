@@ -7,7 +7,10 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import config  # noqa: E402
 import demo_server  # noqa: E402
+
+RICOTERA = config.load(Path(__file__).resolve().parent.parent / "presets" / "ricotera.json")
 
 
 class DemoServerTest(unittest.TestCase):
@@ -24,6 +27,7 @@ class DemoServerTest(unittest.TestCase):
 
     def setUp(self):
         self.addCleanup(setattr, demo_server, "MODE", demo_server.MODE)
+        self.addCleanup(setattr, demo_server, "CFG", demo_server.CFG)
 
     def get(self, path):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -36,14 +40,38 @@ class DemoServerTest(unittest.TestCase):
     def test_the_match_mode_serves_a_game_with_the_next_one_and_the_others_serve_none(self):
         demo_server.MODE = "match"
         games = json.loads(self.get("/api/matches")[2])
-        self.assertEqual((games[0]["home"], games[0]["details"]["score"]), ("River Plate", [2, 1]))
-        self.assertEqual(games[0]["then"]["home"], "Boca Juniors")
+        self.assertEqual((games[0]["home"], games[0]["key"], games[0]["details"]["score"]), ("Harbor City", "demo", [2, 1]))
+        self.assertEqual(games[0]["then"]["away"], "Harbor City")
         demo_server.MODE = "music"
         self.assertEqual(json.loads(self.get("/api/matches")[2]), [])
 
+    def test_the_demo_game_is_played_by_the_first_team_of_the_settings(self):
+        demo_server.MODE, demo_server.CFG = "match", RICOTERA
+        game = json.loads(self.get("/api/matches")[2])[0]
+        self.assertEqual((game["home"], game["key"]), ("River Plate", "river"))
+
+    def test_the_settings_the_page_needs_are_served_without_ids_or_urls(self):
+        demo_server.CFG = RICOTERA
+        status, kind, body = self.get("/config.json")
+        sent = json.loads(body)
+        self.assertEqual((status, kind, sent["lang"], sent["locale"]), (200, "application/json", "es", "es-AR"))
+        self.assertNotIn("calendar", sent)
+        self.assertNotIn("135171", body.decode())
+        demo_server.CFG = config.load(environ={}, cwd="/")
+        self.assertEqual(json.loads(self.get("/config.json")[2])["lang"], "en")
+
+    def test_the_state_leaves_the_place_to_the_settings(self):
+        self.assertNotIn("place", json.loads(self.get("/api/state")[2]))
+
+    def test_settings_path_reads_the_config_flag(self):
+        self.assertEqual(demo_server.settings_path(["music", "--config", "a.json"]), "a.json")
+        self.assertIsNone(demo_server.settings_path(["music"]))
+        self.assertIsNone(demo_server.settings_path(["music", "--config"]))
+
     def test_the_page_and_its_assets_are_served(self):
         for path, kind in [("/", "text/html"), ("/static/js/moto.js", "text/javascript"),
-                           ("/static/js/video.js", "text/javascript"), ("/static/css/moto.css", "text/css")]:
+                           ("/static/js/video.js", "text/javascript"), ("/static/js/lib.js", "text/javascript"),
+                           ("/static/js/boot.js", "text/javascript"), ("/static/css/moto.css", "text/css")]:
             status, content_type, body = self.get(path)
             self.assertEqual((status, content_type), (200, kind), path)
             self.assertTrue(body, path)
@@ -72,13 +100,15 @@ class DemoServerTest(unittest.TestCase):
         demo_server.MODE = "music"
         found = json.loads(self.get("/api/lyrics")[2])
         self.assertEqual((found["ready"], len(found["lines"]), found["lines"][0][0]), (True, 12, 78))
-        self.assertTrue(found["key"].endswith("|Cruz Diablo!"))
+        self.assertTrue(found["key"].endswith("|Neon Harbour"))
         demo_server.MODE = "clock"
         self.assertEqual(json.loads(self.get("/api/lyrics")[2])["lines"], [])
 
     def test_message_mode_serves_one_phrase_and_other_modes_none(self):
         demo_server.MODE = "message"
         self.assertEqual(len(json.loads(self.get("/frases.json")[2])), 1)
+        demo_server.CFG = config.merge(config.DEFAULTS, {"phrases": ["One", "Two"]})
+        self.assertEqual(json.loads(self.get("/frases.json")[2]), ["One", "Two"])
         demo_server.MODE = "clock"
         self.assertEqual(json.loads(self.get("/frases.json")[2]), [])
 
