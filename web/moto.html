@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
@@ -10,7 +10,7 @@
 <body>
 <main id="stage">
   <div id="panel">
-    <div class="win" id="dial"><span class="lbl">DIAL</span><div id="years"></div><div class="ticks"></div><div id="needle"></div></div>
+    <div class="win" id="dial"><span class="lbl" data-t="dial">DIAL</span><div id="years"></div><div class="ticks"></div><div id="needle"></div></div>
     <div class="win box" id="idle">
       <div class="row"><span class="lbl" id="date">—</span><span class="lbl lit" id="sky"></span></div>
       <div class="glow" id="hm">--:--</div>
@@ -18,46 +18,46 @@
       <div class="small" id="status">—</div>
     </div>
     <div class="win box" id="track" hidden>
-      <div class="row"><span class="lbl" id="state">▶ SONANDO</span><span class="lbl" id="mini"></span></div>
+      <div class="row"><span class="lbl" id="state" data-t="playing">▶ PLAYING</span><span class="lbl" id="mini"></span></div>
       <div class="glow" id="title"></div>
       <div class="lit" id="artist"></div>
       <div class="muted" id="album"></div>
       <div class="small bad" id="warn"></div>
       <div id="lyric" hidden><span id="ly-prev"></span><b id="ly-now"></b><span id="ly-next"></span></div>
     </div>
-    <span class="lbl" id="deck">CASSETTE</span>
+    <span class="lbl" id="deck" data-t="cassette">CASSETTE</span>
     <div class="win" id="tape"><img id="gif" alt="" hidden><img id="cover" alt="" hidden><div class="reel"></div><div class="reel"></div></div>
-    <nav id="pages" hidden aria-label="Páginas"></nav>
+    <nav id="pages" hidden data-t-label="pagesLabel" aria-label="Pages"></nav>
     <div id="side">
-      <button id="knob" aria-label="Mantené apretada la perilla para sortear un disco">
+      <button id="knob" data-t-label="knobLabel" aria-label="Hold the knob to draw a random record">
         <svg viewBox="0 0 154 154"><circle cx="77" cy="77" r="74"/></svg><span></span>
       </button>
-      <span class="lbl">MANTENÉ LA PERILLA<br>Y SALE UNO AL AZAR</span>
+      <span class="lbl" data-t-html="hint">HOLD THE KNOB<br>FOR A RANDOM RECORD</span>
     </div>
     <div id="meters">
-      <div class="win"><span class="lbl">CORREO</span><span class="glow"><b id="mail">—</b> <small>SIN LEER</small></span></div>
-      <div class="win"><span class="lbl">AGENTES</span><span class="glow"><b id="agents">—</b> <small>CORRIENDO</small></span></div>
-      <div class="win"><span class="lbl">SERVIDOR</span><span class="small" id="server">CONECTADO</span></div>
+      <div class="win"><span class="lbl" data-t="mail">MAIL</span><span class="glow"><b id="mail">—</b> <small data-t="unread">UNREAD</small></span></div>
+      <div class="win"><span class="lbl" data-t="agents">AGENTS</span><span class="glow"><b id="agents">—</b> <small data-t="running">RUNNING</small></span></div>
+      <div class="win"><span class="lbl" data-t="server">SERVER</span><span class="small" id="server" data-t="connected">CONNECTED</span></div>
     </div>
     <div class="win" id="buttons" hidden>
-      <div id="times"><span id="pos"></span><span id="dur"></span><div id="bar" role="slider" aria-label="Adelantar o atrasar"><i></i></div></div>
-      <button class="key" data-do="previous" aria-label="Anterior"><svg viewBox="0 0 35 35" data-led="previous"></svg></button>
-      <button class="key main" data-do="toggle" id="toggle" aria-label="Pausar o seguir"><svg viewBox="0 0 35 35" data-led="pause" class="on-play"></svg><svg viewBox="0 0 35 35" data-led="play" class="on-pause"></svg></button>
-      <button class="key" data-do="next" aria-label="Siguiente"><svg viewBox="0 0 35 35" data-led="next"></svg></button>
-      <div id="upcoming"><span class="lbl">PRÓXIMO</span><span id="up-what">—</span></div>
+      <div id="times"><span id="pos"></span><span id="dur"></span><div id="bar" role="slider" tabindex="0" data-t-label="sliderLabel" aria-label="Seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><i></i></div></div>
+      <button class="key" data-do="previous" data-t-label="previous" aria-label="Previous"><svg viewBox="0 0 35 35" data-led="previous"></svg></button>
+      <button class="key main" data-do="toggle" id="toggle" data-t-label="toggle" aria-label="Play or pause"><svg viewBox="0 0 35 35" data-led="pause" class="on-play"></svg><svg viewBox="0 0 35 35" data-led="play" class="on-pause"></svg></button>
+      <button class="key" data-do="next" data-t-label="nextTrack" aria-label="Next"><svg viewBox="0 0 35 35" data-led="next"></svg></button>
+      <div id="upcoming"><span class="lbl" data-t="next">NEXT</span><span id="up-what">—</span></div>
     </div>
     <div class="win" id="video" hidden><div id="video-frame"></div></div>
     <div class="win" id="match" hidden>
-      <div class="row"><span class="lbl lit" id="match-state">EN VIVO</span><span class="lbl" id="match-page"></span><span class="lbl" id="match-league"></span></div>
+      <div class="row"><span class="lbl lit" id="match-state" data-t="live">LIVE</span><span class="lbl" id="match-page"></span><span class="lbl" id="match-league"></span></div>
       <div id="match-teams">
         <figure><img id="home-crest" alt=""><span class="badge" id="home-badge" hidden></span><figcaption id="home-name"></figcaption><small id="home-form"></small></figure>
-        <div id="match-mid"><b id="match-vs">VS</b><small id="match-clock"></small><span id="match-next" hidden><i>DESPUÉS</i><em id="match-next-text"></em></span></div>
+        <div id="match-mid"><b id="match-vs">VS</b><small id="match-clock"></small><span id="match-next" hidden><i data-t="after">NEXT UP</i><em id="match-next-text"></em></span></div>
         <figure><img id="away-crest" alt=""><span class="badge" id="away-badge" hidden></span><figcaption id="away-name"></figcaption><small id="away-form"></small></figure>
       </div>
-      <div id="match-events" aria-label="Goles y tarjetas"><div class="events home"><ol id="events-home"></ol></div><div class="events away"><ol id="events-away"></ol></div></div>
+      <div id="match-events" data-t-label="eventsLabel" aria-label="Goals and cards"><div class="events home"><ol id="events-home"></ol></div><div class="events away"><ol id="events-away"></ol></div></div>
     </div>
     <div class="win" id="phrase" hidden>
-      <div class="row"><span class="lbl lit">MENSAJE</span><span class="lbl" id="clock"></span></div>
+      <div class="row"><span class="lbl lit" data-t="message">MESSAGE</span><span class="lbl" id="clock"></span></div>
       <div id="lines"></div>
       <div id="line"><i></i></div>
     </div>
@@ -65,8 +65,8 @@
   <div id="standby">
     <div class="lbl"><i></i>STANDBY</div>
     <div id="dark-hm">--:--</div>
-    <div class="lbl" id="since">SIN LUZ</div>
+    <div class="lbl" id="since" data-t="powerOut">POWER OUT</div>
   </div>
 </main>
-<script src="/static/js/moto.js"></script>
-  <script src="/static/js/video.js"></script>
+<script src="/static/js/lib.js"></script>
+<script src="/static/js/boot.js"></script>

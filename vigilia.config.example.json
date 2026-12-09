@@ -1,0 +1,16 @@
+{
+  "lang": "en",
+  "locale": "en-GB",
+  "timezone": "Europe/London",
+  "place": {"lat": 51.51, "lon": -0.13},
+  "night": {"from": 23, "to": 8},
+  "teams": [
+    {"key": "city", "name": "City FC", "match": "city", "id": 133604, "color": "#6cabdd"}
+  ],
+  "phrases": ["Small steps, taken daily."],
+  "calendar": {
+    "title": "Fixtures",
+    "url": "https://YOUR-USER.github.io/vigilia/fixtures.ics",
+    "leagues": {"english premier league": "Premier League"}
+  }
+}

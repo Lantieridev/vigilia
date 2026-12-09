@@ -1,16 +1,19 @@
-"""iCalendar text for a list of games. Copied from the Moto server code (a private repo): keep both in sync."""
+"""iCalendar text for a list of games."""
 from datetime import datetime, timedelta, timezone
 import hashlib
 
 
-_HEADER_LINES = (
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Vigilia//Moto//ES",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-    "X-WR-CALNAME:Partidos",
-)
+def _header_lines(name):
+    return (
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Vigilia//Fixtures//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        f"X-WR-CALNAME:{_escape_text(name)}",
+    )
+
+
 _MAX_OCTETS = 75
 
 
@@ -66,8 +69,8 @@ def _clean_optional(value):
     return ""
 
 
-def calendar(games, now=None):
-    """Return the iCalendar text for `games`."""
+def calendar(games, now=None, name="Fixtures"):
+    """Return the iCalendar text for `games`, titled `name`."""
     if now is None:
         now = datetime.now(timezone.utc)
     dtstamp = _format_utc(now)
@@ -113,7 +116,7 @@ def calendar(games, now=None):
 
     parsed_games.sort(key=lambda item: item[0])
 
-    lines = list(_HEADER_LINES)
+    lines = list(_header_lines(name))
     for start_utc, uid, home, away, league, venue in parsed_games:
         end_utc = start_utc + timedelta(hours=2)
         event_lines = [

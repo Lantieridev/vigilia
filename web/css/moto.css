@@ -229,3 +229,6 @@ html.match #side, html.match #dial { display: none; }
 
 /* Without a duration (a stream, a match on a browser tab) the progress bar is hidden: the keys keep their size instead of sliding one column left. */
 #buttons:has(#times[hidden]) { grid-template-columns: 62px 90px 62px 1fr; }
+
+/* Keyboard focus on the time bar (it is a slider): the LED mask would clip an outline, so drop it while focused. */
+#bar:focus-visible { -webkit-mask: none; mask: none; outline: 2px solid var(--accent, #e8e2d6); outline-offset: 4px; }

@@ -54,10 +54,10 @@ class TestCalendar(unittest.TestCase):
             [
                 "BEGIN:VCALENDAR",
                 "VERSION:2.0",
-                "PRODID:-//Vigilia//Moto//ES",
+                "PRODID:-//Vigilia//Fixtures//EN",
                 "CALSCALE:GREGORIAN",
                 "METHOD:PUBLISH",
-                "X-WR-CALNAME:Partidos",
+                "X-WR-CALNAME:Fixtures",
                 "BEGIN:VEVENT",
                 f"UID:{expected_uid}",
                 "DTSTAMP:20261201T120000Z",
@@ -187,10 +187,10 @@ class TestCalendar(unittest.TestCase):
             [
                 "BEGIN:VCALENDAR",
                 "VERSION:2.0",
-                "PRODID:-//Vigilia//Moto//ES",
+                "PRODID:-//Vigilia//Fixtures//EN",
                 "CALSCALE:GREGORIAN",
                 "METHOD:PUBLISH",
-                "X-WR-CALNAME:Partidos",
+                "X-WR-CALNAME:Fixtures",
                 "END:VCALENDAR",
                 "",
             ]

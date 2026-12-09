@@ -1,23 +1,32 @@
 """Serves the Vigilia screen with made-up data, so you can see it without a phone or a server.
 
-    python scripts/demo_server.py [music|clock|message|outage|match]
+    python scripts/demo_server.py [music|clock|message|outage|match] [--config vigilia.config.json]
+
+The page takes its language, timezone, place and team colours from your settings (see scripts/config.py);
+the songs, mail and games it shows are made up.
 
 Then open http://127.0.0.1:8799/ (resize the window to a landscape phone shape, or use the
 browser's device toolbar).
 """
+import copy
 import json
 import sys
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import config
+
 ROOT = Path(__file__).resolve().parent.parent
 WEB, COVER = ROOT / "web", ROOT / "scripts" / "demo" / "cover.jpg"
 MODES = ("music", "clock", "message", "outage", "match")
-MODE = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] in MODES else "music"
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+MODE = ARGS[0] if ARGS and ARGS[0] in MODES else "music"
+CFG = copy.deepcopy(config.DEFAULTS)  # replaced by the settings file when run as a script
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
          ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ttf": "font/ttf"}
-PHRASE = "Lo importante no es llegar primero, es llegar con ganas de volver."
+PHRASE = "Small steps, taken daily."
+ARTIST, TITLE = "The Sample Band", "Neon Harbour"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -35,40 +44,42 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def matches(now):
-        """River on the pitch, 2-1 up, and the game after it: what the match page draws."""
+        """The first team of the settings (or a made-up one) 2-1 up, and the game after it: what the match page draws."""
+        team = CFG["teams"][0] if CFG["teams"] else {"key": "demo", "name": "Harbor City"}
+        mine, rival, other = team["name"], "Northfield Rovers", "Eastgate Athletic"
         start = now - timedelta(minutes=70)
         late = (now + timedelta(days=4)).replace(hour=20, minute=0, second=0, microsecond=0)
-        goals = [{"minute": "12'", "kind": "goal", "side": "home", "player": "Colidio"},
-                 {"minute": "31'", "kind": "yellow", "side": "away", "player": "Rojo"},
-                 {"minute": "44'", "kind": "goal", "side": "away", "player": "Salas"},
-                 {"minute": "58'", "kind": "goal", "side": "home", "player": "Borja"}]
-        return [{"home": "River Plate", "away": "Racing Club", "key": "river", "live": True, "over": False,
-                 "start": start.astimezone().isoformat(), "league": "Liga Profesional", "homeBadge": "", "awayBadge": "",
-                 "venue": "Estadio Monumental",
+        goals = [{"minute": "12'", "kind": "goal", "side": "home", "player": "Ortega"},
+                 {"minute": "31'", "kind": "yellow", "side": "away", "player": "Lindqvist"},
+                 {"minute": "44'", "kind": "goal", "side": "away", "player": "Okafor"},
+                 {"minute": "58'", "kind": "goal", "side": "home", "player": "Marsh"}]
+        return [{"home": mine, "away": rival, "key": team["key"], "live": True, "over": False,
+                 "start": start.astimezone().isoformat(), "league": "Premier Cup", "homeBadge": "", "awayBadge": "",
+                 "venue": "Harbor Park",
                  "details": {"score": [2, 1], "clock": "70'", "status": "2nd half", "events": goals,
                              "lineups": {"home": {"formation": "4-3-3", "players": []}, "away": {"formation": "4-4-2", "players": []}}},
-                 "then": {"home": "Boca Juniors", "away": "River Plate", "start": late.astimezone().isoformat(), "league": "Liga Profesional"}}]
+                 "then": {"home": other, "away": mine, "start": late.astimezone().isoformat(), "league": "Premier Cup"}}]
 
     def do_GET(self):
         path, now = self.path.partition("?")[0], datetime.now()
         if path == "/api/state":
-            return self.reply({"mail": 3, "agents": 2, "problems": [], "place": [-31.42, -64.18],
+            return self.reply({"mail": 3, "agents": 2, "problems": [],
                                "outage": MODE == "outage", "since": (now - timedelta(minutes=14)).isoformat(),
                                "reminders": [{"when": (now + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M"),
                                               "task": "Pick up bread"}]})
         if path == "/api/playing":
             if MODE != "music":
                 return self.reply({"playing": False})
-            return self.reply({"playing": True, "title": "Cruz Diablo!", "artist": "Patricio Rey y sus Redonditos de Ricota",
-                               "album": "Luzbelito", "track": 2, "cover": "/cover.jpg",
+            return self.reply({"playing": True, "title": TITLE, "artist": ARTIST,
+                               "album": "Demo Tape", "year": 1998, "track": 2, "cover": "/cover.jpg",
                                "duration": 238, "position": 96})
         if path == "/api/lyrics":  # made-up placeholder lines, one every six seconds, so the demo shows how they follow the song
             lines = [[78 + 6 * n, f"Sample lyric line {n + 1}"] for n in range(12)] if MODE == "music" else []
-            return self.reply({"key": "Patricio Rey y sus Redonditos de Ricota|Cruz Diablo!", "ready": True, "lines": lines})
+            return self.reply({"key": f"{ARTIST}|{TITLE}", "ready": True, "lines": lines})
         if path == "/api/matches":
             return self.reply(self.matches(now) if MODE == "match" else [])
-        routes = {"/api/video": {}, "/gifs.json": [], "/manifest.json": {},
-                  "/frases.json": [PHRASE] if MODE == "message" else []}
+        routes = {"/api/video": {}, "/gifs.json": [], "/manifest.json": {}, "/config.json": config.web(CFG),
+                  "/frases.json": (CFG["phrases"] or [PHRASE]) if MODE == "message" else []}
         if path in routes:
             return self.reply(routes[path])
         if path == "/cover.jpg":
@@ -81,6 +92,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
 
+def settings_path(argv):
+    """The file named after --config, or None."""
+    return argv[argv.index("--config") + 1] if "--config" in argv and argv.index("--config") + 1 < len(argv) else None
+
+
 if __name__ == "__main__":
+    try:
+        CFG = config.load(settings_path(sys.argv))
+    except config.ConfigError as error:
+        sys.exit(str(error))
     print(f"Vigilia demo ({MODE}) on http://127.0.0.1:8799/")
     ThreadingHTTPServer(("127.0.0.1", 8799), Handler).serve_forever()
