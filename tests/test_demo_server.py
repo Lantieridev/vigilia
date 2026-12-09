@@ -37,6 +37,20 @@ class DemoServerTest(unittest.TestCase):
         conn.close()
         return res.status, res.getheader("Content-Type"), body
 
+    def test_level_endpoint_returns_numeric_level_in_unit_range(self):
+        demo_server.MODE = "music"
+        status, kind, body = self.get("/api/level")
+        self.assertEqual((status, kind), (200, "application/json"))
+        level = json.loads(body)
+        self.assertIsInstance(level, (int, float))
+        self.assertGreaterEqual(level, 0.0)
+        self.assertLessEqual(level, 1.0)
+
+        demo_server.MODE = "clock"
+        status, _, body = self.get("/api/level")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), 0)
+
     def test_the_match_mode_serves_a_game_with_the_next_one_and_the_others_serve_none(self):
         demo_server.MODE = "match"
         games = json.loads(self.get("/api/matches")[2])
