@@ -20,3 +20,6 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+
+# Your own settings: copy vigilia.config.example.json to vigilia.config.json
+vigilia.config.json

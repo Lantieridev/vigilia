@@ -1,0 +1,24 @@
+{
+  "lang": "es",
+  "locale": "es-AR",
+  "timezone": "America/Argentina/Cordoba",
+  "place": {"lat": -31.42, "lon": -64.18},
+  "teams": [
+    {"key": "river", "name": "River Plate", "match": "river", "id": 135171, "color": "#e4202c"},
+    {"key": "argentina", "name": "Argentina", "match": "^argentina$", "id": 134509, "color": "#74acdf"}
+  ],
+  "phrases": ["Lo importante no es llegar primero, es llegar con ganas de volver."],
+  "calendar": {
+    "title": "Partidos",
+    "file": "partidos.ics",
+    "url": "https://lantieridev.github.io/vigilia/partidos.ics",
+    "leagues": {
+      "argentinian primera division": "Liga Profesional", "argentine primera division": "Liga Profesional",
+      "argentine liga profesional": "Liga Profesional", "copa libertadores": "Copa Libertadores",
+      "conmebol libertadores": "Copa Libertadores", "copa sudamericana": "Copa Sudamericana",
+      "conmebol sudamericana": "Copa Sudamericana", "copa argentina": "Copa Argentina", "fifa world cup": "Mundial",
+      "fifa world cup qualifying - conmebol": "Eliminatorias Sudamericanas", "copa america": "Copa América",
+      "international friendlies": "Amistoso", "friendlies": "Amistoso", "club friendlies": "Amistoso de clubes"
+    }
+  }
+}
