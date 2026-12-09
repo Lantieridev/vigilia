@@ -10,6 +10,7 @@ browser's device toolbar).
 """
 import copy
 import json
+import math
 import sys
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -78,6 +79,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"key": f"{ARTIST}|{TITLE}", "ready": True, "lines": lines})
         if path == "/api/matches":
             return self.reply(self.matches(now) if MODE == "match" else [])
+        if path == "/api/level":
+            level = round(0.5 + 0.35 * math.sin(now.timestamp() * 3.0), 3) if MODE == "music" else 0
+            return self.reply(level)
         routes = {"/api/video": {}, "/gifs.json": [], "/manifest.json": {}, "/config.json": config.web(CFG),
                   "/frases.json": (CFG["phrases"] or [PHRASE]) if MODE == "message" else []}
         if path in routes:
