@@ -8,6 +8,8 @@
     if (reply.ok) sent = await reply.json();
   } catch { /* no settings: the defaults apply */ }
   const cfg = (window.VIGILIA = lib.settings(sent));
+  const dim = lib.parseDim(window.location?.search || "");
+  if (dim) cfg.night = dim;
   const t = (window.t = lib.translator(cfg.lang));
   document.documentElement.lang = cfg.lang;
   for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);

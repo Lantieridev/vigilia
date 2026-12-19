@@ -118,3 +118,12 @@ test("sliderValues: the ARIA values of the bar, with the spoken position", () =>
   assert.deepEqual(lib.sliderValues(96, 238, (pos, dur) => lib.translator("en")("sliderText", { pos, dur })), {
     "aria-valuemin": 0, "aria-valuemax": 238, "aria-valuenow": 96, "aria-valuetext": "1:36 of 3:58" });
 });
+
+test("parseDim: parses ?dim=FROM-TO when both hours are 0..23 and ignores invalid values", () => {
+  assert.deepEqual(lib.parseDim("?dim=22-07"), { from: 22, to: 7 });
+  assert.deepEqual(lib.parseDim("?foo=1&dim=0-23"), { from: 0, to: 23 });
+  assert.equal(lib.parseDim(""), null);
+  assert.equal(lib.parseDim("?dim=24-07"), null);
+  assert.equal(lib.parseDim("?dim=22-25"), null);
+  assert.equal(lib.parseDim("?dim=bad"), null);
+});

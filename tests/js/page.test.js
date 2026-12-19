@@ -29,7 +29,7 @@ class El {
   closest() { return null; }
 }
 
-function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z") } = {}) {
+function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z"), location = { search: "" } } = {}) {
   const els = new Map(), timers = [], sent = [];
   const get = (id) => els.get(id) || (els.set(id, new El(id)), els.get(id));
   const document = {
@@ -46,7 +46,7 @@ function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z") } = {}) {
     document, fetch, console, Intl, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
     Math, JSON, Promise, Number, String, Object, Array, Set, Map, RegExp, Error, parseInt, parseFloat, isNaN,
     setInterval: (fn, ms) => timers.push([fn, ms]), setTimeout: (fn, ms) => { timers.push([fn, ms, "once"]); return timers.length; }, clearTimeout() {}, clearInterval() {},
-    localStorage: { getItem: () => null, setItem() {} }, navigator: {}, screen: {}, performance: { now: () => 0 },
+    localStorage: { getItem: () => null, setItem() {} }, navigator: {}, screen: {}, location, performance: { now: () => 0 },
     innerWidth: 900, innerHeight: 400, MutationObserver: class { observe() {} }, ResizeObserver: class { observe() {} },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
     addEventListener: (type, fn) => (listeners[type] ||= []).push(fn), dispatchEvent: () => {},
@@ -85,6 +85,13 @@ test("boot: asks for /config.json, applies the language to the page and falls ba
   await tick(); await tick();
   assert.equal(down.sandbox.VIGILIA.lang, "en");
   assert.equal(label.textContent, "MAIL");
+
+  const dimmed = page({ answers: { "/config.json": { night: { from: 23, to: 8 } } }, location: { search: "?dim=22-07" } });
+  dimmed.run(read("lib.js"));
+  dimmed.run(read("boot.js"));
+  await tick(); await tick();
+  assert.equal(dimmed.sandbox.VIGILIA.night.from, 22);
+  assert.equal(dimmed.sandbox.VIGILIA.night.to, 7);
 });
 
 function started(sent = {}, answers = {}) {
