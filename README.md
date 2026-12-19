@@ -95,7 +95,7 @@ Settings live in **`vigilia.config.json`** at the repo root (git-ignored, so you
 | `locale` | `"en-US"` | How dates and times are written, any [BCP 47](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl#locales_argument) tag (`"en-GB"`, `"es-AR"`, `"de-DE"`). |
 | `timezone` | `""` | An IANA name such as `"Europe/Madrid"`. Empty uses the device's own. |
 | `place` | `null` | `{"lat": 40.4, "lon": -3.7}` turns the weather on. `null` leaves it off, and nothing is asked of Open-Meteo. |
-| `night.from`, `night.to` | `23`, `8` | Hours (0 to 23) between which the screen dims. A range may cross midnight; equal values never dim. |
+| `night.from`, `night.to` | `23`, `8` | Hours (0 to 23) between which the screen dims. A range may cross midnight; equal values never dim. Can also be overridden per screen with `?dim=22-07`. |
 | `teams` | `[]` | Teams to follow, see below. |
 | `phrases` | `[]` | Lines for the message window in the demo server (your own server sends its own). Empty uses one built-in line. |
 | `calendar.title` | `"Fixtures"` | Name of the calendar feed and its page. |

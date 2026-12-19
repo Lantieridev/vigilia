@@ -123,6 +123,14 @@
     return night.from > night.to ? hour >= night.from || hour < night.to : hour >= night.from && hour < night.to;
   }
 
+  // Parses ?dim=FROM-TO (0..23) from a URL search string, or null when absent or invalid.
+  function parseDim(search) {
+    const m = /[?&]dim=(\d{1,2})-(\d{1,2})(?:&|$)/.exec(search || "");
+    if (!m) return null;
+    const from = Number(m[1]), to = Number(m[2]);
+    return from <= 23 && to <= 23 ? { from, to } : null;
+  }
+
   const SEEK_STEP = 5, SEEK_BIG = 30;
   // Where a key press moves the time bar, or null when the key is not one of its keys.
   function seekTarget(key, position, duration) {
@@ -138,7 +146,7 @@
   }
 
   const lib = { DEFAULTS, STRINGS, merge, settings, translator, clockOf, wrap, initials, elapsed, until, colorOf, isMine,
-    skyLabel, skyGlyph, isNight, seekTarget, sliderValues };
+    skyLabel, skyGlyph, isNight, parseDim, seekTarget, sliderValues };
   if (typeof module !== "undefined" && module.exports) module.exports = lib;
   else root.VigiliaLib = lib;
 })(typeof window !== "undefined" ? window : globalThis);
