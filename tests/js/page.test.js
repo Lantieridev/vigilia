@@ -37,13 +37,13 @@ function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z"), storage 
     documentElement: get("root"), createElement: (tag) => new El(tag), head: { append() {} },
   };
   const fetch = async (url, init = {}) => {
-    sent.push([String(url), init.method || "GET", init.body]);
+    sent.push([String(url), init.method || "GET", init.body, init.signal]);
     const body = answers[String(url).split("?")[0]];
     return { ok: body !== undefined, json: async () => { if (body === undefined) throw new Error("no"); return body; } };
   };
   const listeners = {};
   const sandbox = {
-    document, fetch, console, Intl, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
+    document, fetch, console, Intl, AbortController, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
     Math, JSON, Promise, Number, String, Object, Array, Set, Map, RegExp, Error, parseInt, parseFloat, isNaN,
     setInterval: (fn, ms) => timers.push([fn, ms]), setTimeout: (fn, ms) => { timers.push([fn, ms, "once"]); return timers.length; }, clearTimeout() {}, clearInterval() {},
     localStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) }, navigator: {}, screen: {}, performance: { now: () => 0 },
@@ -130,7 +130,7 @@ test("moto: the weather only asks for a forecast where there is a place", async 
   await tick(); await tick(); await tick();
   const call = set.sent.find(([url]) => url.includes("open-meteo"));
   assert.match(call[0], /latitude=40\.4&longitude=-3\.7/);
-  assert.equal(set.get("sky").textContent, "20° Clear · ↑25° ↓11°");
+  assert.equal(set.get("sky").textContent, "☀ 20° Clear · ↑25° ↓11°");
 });
 
 test("moto: the time bar is a keyboard slider with ARIA values that follow the song", async () => {
@@ -193,4 +193,23 @@ test("moto: MusicBrainz release-year cache persists in localStorage across reloa
   await tick(); await tick(); await tick();
   assert.equal(second.get("album").textContent, "B · 1991 · track 2");
   assert.equal(second.sent.some(([url]) => url.includes("musicbrainz")), false);
+});
+
+test("moto: state, playing, lyrics, and weather fetches pass an AbortSignal", async () => {
+  const song = { playing: true, title: "T", artist: "A", album: "B", year: 1998, track: 2, cover: "", duration: 200, position: 5 };
+  const p = started(
+    { place: { lat: 40.4, lon: -3.7 } },
+    {
+      "/api/state": { reminders: [], problems: [] },
+      "/api/playing": song,
+      "/api/lyrics": { key: "A|T", ready: true, lines: [] },
+      "https://api.open-meteo.com": { current: { temperature_2m: 20, weather_code: 0 }, daily: { temperature_2m_max: [25], temperature_2m_min: [15] } },
+    },
+  );
+  await tick(); await tick(); await tick();
+  for (const prefix of ["/api/state", "/api/playing", "/api/lyrics", "https://api.open-meteo.com"]) {
+    const call = p.sent.find(([url]) => url.startsWith(prefix));
+    assert.ok(call, `expected fetch for ${prefix}`);
+    assert.equal(typeof call[3]?.aborted, "boolean", `expected AbortSignal for ${prefix}`);
+  }
 });
