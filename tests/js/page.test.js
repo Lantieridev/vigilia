@@ -175,6 +175,24 @@ test("moto: a year sent by the server is shown without asking MusicBrainz", asyn
   assert.equal(p.sent.some(([url]) => url.includes("musicbrainz")), false);
 });
 
+test("moto: keyboard shortcuts trigger toggle, previous, next and draw", async () => {
+  const p = started({}, { "/api/state": { reminders: [], problems: [] } });
+  await tick();
+  const fire = (key) => {
+    let prevented = false;
+    for (const fn of p.listeners.keydown || []) fn({ key, preventDefault() { prevented = true; } });
+    return prevented;
+  };
+  assert.equal(fire(" "), true);
+  assert.equal(fire("ArrowLeft"), true);
+  assert.equal(fire("ArrowRight"), true);
+  assert.equal(fire("d"), true);
+  assert.equal(fire("D"), true);
+  assert.equal(fire("x"), false);
+  const commands = p.sent.filter(([url]) => url === "/api/command").map(([, , body]) => body);
+  assert.deepEqual(commands, ["toggle", "previous", "next", "draw", "draw"]);
+});
+
 test("moto: state, playing, lyrics, and weather fetches pass an AbortSignal", async () => {
   const song = { playing: true, title: "T", artist: "A", album: "B", year: 1998, track: 2, cover: "", duration: 200, position: 5 };
   const p = started(
