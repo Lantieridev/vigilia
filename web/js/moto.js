@@ -57,7 +57,8 @@ async function weather() {
       "&forecast_days=1&timezone=auto")).json();
     const now = w.current;
     const label = lib.skyLabel(now.weather_code, t("sky"));
-    $("sky").textContent = `${Math.round(now.temperature_2m)}° ${label} · ↑${Math.round(w.daily.temperature_2m_max[0])}° ` +
+    const glyph = lib.skyGlyph(now.weather_code);
+    $("sky").textContent = `${glyph} ${Math.round(now.temperature_2m)}° ${label} · ↑${Math.round(w.daily.temperature_2m_max[0])}° ` +
       `↓${Math.round(w.daily.temperature_2m_min[0])}°`;
   } catch { /* keep the last reading */ }
 }

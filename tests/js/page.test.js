@@ -130,7 +130,7 @@ test("moto: the weather only asks for a forecast where there is a place", async 
   await tick(); await tick(); await tick();
   const call = set.sent.find(([url]) => url.includes("open-meteo"));
   assert.match(call[0], /latitude=40\.4&longitude=-3\.7/);
-  assert.equal(set.get("sky").textContent, "20° Clear · ↑25° ↓11°");
+  assert.equal(set.get("sky").textContent, "☀ 20° Clear · ↑25° ↓11°");
 });
 
 test("moto: the time bar is a keyboard slider with ARIA values that follow the song", async () => {

@@ -35,6 +35,7 @@
     },
   };
   const SKY_MAX = [0, 3, 48, 67, 77, 82, 86, 99]; // WMO weather codes: the last code each label covers
+  const SKY_GLYPHS = ["☀", "☁", "≡", "☂", "❄", "☂", "❄", "⚡"];
 
   // `override` laid over `base`: objects merge key by key, lists and scalars are replaced. Neither input changes.
   function merge(base, override) {
@@ -111,6 +112,11 @@
     return labels[at === -1 ? labels.length - 1 : at];
   }
 
+  // Subtle weather glyph for a WMO code.
+  function skyGlyph(code) {
+    return skyLabel(code, SKY_GLYPHS);
+  }
+
   // Whether the screen should be dimmed at this hour; a range may cross midnight (23 to 8), and equal edges never dim.
   function isNight(hour, night) {
     if (night.from === night.to) return false;
@@ -132,7 +138,7 @@
   }
 
   const lib = { DEFAULTS, STRINGS, merge, settings, translator, clockOf, wrap, initials, elapsed, until, colorOf, isMine,
-    skyLabel, isNight, seekTarget, sliderValues };
+    skyLabel, skyGlyph, isNight, seekTarget, sliderValues };
   if (typeof module !== "undefined" && module.exports) module.exports = lib;
   else root.VigiliaLib = lib;
 })(typeof window !== "undefined" ? window : globalThis);
