@@ -83,7 +83,7 @@ It never overwrites an existing `vigilia.config.json` (add `--force` to). Skip i
 
 ### Put it on a phone
 
-Open the server's address in the phone's browser (the demo server listens on `127.0.0.1`; change that in `scripts/demo_server.py` or put your own server in front), add the page to the home screen and tap once: Vigilia goes fullscreen and locks to landscape.
+Open the server's address in the phone's browser (the demo server listens on `127.0.0.1:8799` by default; pass `--host 0.0.0.0 --port 8799` to listen on your LAN or put your own server in front), add the page to the home screen and tap once: Vigilia goes fullscreen and locks to landscape.
 
 ## Configuration
 

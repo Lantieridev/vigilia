@@ -87,6 +87,17 @@ class FeedTest(unittest.TestCase):
             self.assertEqual(matches_feed.main([], cfg=CFG, grab=lambda: [matches_feed.parse(EVENT)]), 0)  # no argument: the default folder
             self.assertEqual(build.call_args.args[0], Path("site"))
 
+    def test_main_dry_run_prints_summary_without_writing_files(self):
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stdout", out):
+            code = matches_feed.main([d, "--dry-run"], cfg=CFG, grab=lambda: [matches_feed.parse(EVENT)])
+            self.assertEqual(code, 0)
+            self.assertFalse((Path(d) / "partidos.ics").exists())
+            self.assertFalse((Path(d) / "index.html").exists())
+        text = out.getvalue()
+        self.assertIn("1 games", text)
+        self.assertIn("River Plate vs Boca Juniors", text)
+
     def test_main_needs_a_team_with_an_id_and_a_readable_settings_file(self):
         with tempfile.TemporaryDirectory() as d, mock.patch("sys.stderr") as err:
             self.assertEqual(matches_feed.main([d], cfg=config.load(), grab=lambda: []), 2)  # defaults follow no team

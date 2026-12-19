@@ -70,6 +70,19 @@ class DemoServerTest(unittest.TestCase):
         status, _, _ = self.post("/api/unknown", b"")
         self.assertEqual(status, 404)
 
+    def test_parse_args_defaults_and_host_port_flags(self):
+        defaults = demo_server.parse_args([])
+        self.assertEqual(defaults.host, "127.0.0.1")
+        self.assertEqual(defaults.port, 8799)
+        self.assertEqual(defaults.mode, "music")
+        self.assertIsNone(defaults.config)
+
+        custom = demo_server.parse_args(["match", "--host", "0.0.0.0", "--port", "9000", "--config", "my.json"])
+        self.assertEqual(custom.host, "0.0.0.0")
+        self.assertEqual(custom.port, 9000)
+        self.assertEqual(custom.mode, "match")
+        self.assertEqual(custom.config, "my.json")
+
     def test_level_endpoint_returns_numeric_level_in_unit_range(self):
         demo_server.MODE = "music"
         status, kind, body = self.get("/api/level")

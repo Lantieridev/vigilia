@@ -24,9 +24,18 @@ function report(text, bad) {
   $("warn").textContent = bad ? text : "";
 }
 
+async function fetchJson(url, ms = 8000) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
+  try {
+    return await (await fetch(url, { signal: stop.signal })).json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function refresh() {
   try {
-    const d = await (await fetch("/api/state")).json();
+    const d = await fetchJson("/api/state");
     cutSince = d.outage ? d.since || null : null;
     root.classList.toggle("outage", Boolean(d.outage));
     $("server").textContent = t("connected");
@@ -49,15 +58,16 @@ async function refresh() {
 // The weather shows only where there is a place: the server's own (/api/state) or the one in the settings.
 async function weather() {
   try {
-    const sent = (await (await fetch("/api/state")).json()).place;
+    const sent = (await fetchJson("/api/state")).place;
     const [lat, lon] = sent || (CFG.place ? [CFG.place.lat, CFG.place.lon] : []);
     if (lat === undefined) return;
-    const w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
+    const w = await fetchJson("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
       "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min" +
-      "&forecast_days=1&timezone=auto")).json();
+      "&forecast_days=1&timezone=auto");
     const now = w.current;
     const label = lib.skyLabel(now.weather_code, t("sky"));
-    $("sky").textContent = `${Math.round(now.temperature_2m)}° ${label} · ↑${Math.round(w.daily.temperature_2m_max[0])}° ` +
+    const glyph = lib.skyGlyph(now.weather_code);
+    $("sky").textContent = `${glyph} ${Math.round(now.temperature_2m)}° ${label} · ↑${Math.round(w.daily.temperature_2m_max[0])}° ` +
       `↓${Math.round(w.daily.temperature_2m_min[0])}°`;
   } catch { /* keep the last reading */ }
 }
@@ -207,7 +217,7 @@ async function lyrics(p) {
   if (lyr.ready || Date.now() - lyr.at < 3000) return;
   lyr.at = Date.now();
   try {
-    const found = await (await fetch("/api/lyrics")).json();
+    const found = await fetchJson("/api/lyrics");
     if (found.key === key && lyr.key === key) { lyr.ready = found.ready; lyr.lines = found.lines; }
   } catch { /* try again in a few seconds */ }
 }
@@ -232,7 +242,7 @@ function lyricTick() {
 
 async function music() {
   let p = {};
-  try { p = await (await fetch("/api/playing")).json(); } catch { /* back to idle */ }
+  try { p = await fetchJson("/api/playing"); } catch { /* back to idle */ }
   const paused = !p.playing && Date.now() < holdUntil;
   $("toggle").classList.toggle("paused", paused);
   $("state").textContent = paused ? t("paused") : t("playing");
@@ -397,9 +407,7 @@ function pick(id) {
 async function matchMode() {
   let list;
   try {
-    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
-    list = (await (await fetch("/api/matches", { signal: stop.signal })).json()).filter?.((m) => m?.home) ?? [];
-    clearTimeout(timer);
+    list = (await fetchJson("/api/matches")).filter?.((m) => m?.home) ?? [];
   } catch { return; } // a slow or lost answer keeps what is on the screen
   if (!list.length && games.length && ++empty < 3) return;
   empty = 0;
