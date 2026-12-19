@@ -169,22 +169,42 @@ function progress() {
 }
 
 // Release year from MusicBrainz (only artist and album are sent), remembered on the phone.
+const YEARS_KEY = "vigilia:years";
+const YEARS_MAX = 200;
 const years = new Map();
+try {
+  const saved = JSON.parse(localStorage.getItem(YEARS_KEY) || "[]");
+  if (Array.isArray(saved)) {
+    for (const [k, v] of saved.slice(-YEARS_MAX)) {
+      if (typeof k === "string" && Number(v) > 0) years.set(k, Number(v));
+    }
+  }
+} catch {}
+
+function saveYear(key, year) {
+  years.delete(key);
+  years.set(key, year);
+  while (years.size > YEARS_MAX) years.delete(years.keys().next().value);
+  try {
+    const entries = [...years].filter(([, v]) => v > 0);
+    localStorage.setItem(YEARS_KEY, JSON.stringify(entries));
+  } catch {}
+}
+
 async function yearOf(artist, album) {
   const clean = (text) => text.replace(/\s*([([].*|- .*(remaster|edition|edición).*)$/i, "").replace(/["\\]/g, " ").trim();
   const key = `year:${artist}|${album}`;
   if (years.has(key)) return years.get(key);
-  let year = Number(localStorage.getItem(key)) || 0;
-  years.set(key, year); // one request per album, even while it is pending
-  if (year || !album) return year;
+  years.set(key, 0); // one request per album, even while it is pending
+  if (!album) return 0;
+  let year = 0;
   try {
     const query = `releasegroup:"${clean(album)}" AND artist:"${clean(artist)}"`;
     const found = await (await fetch(`https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=5&query=${encodeURIComponent(query)}`)).json();
     const dates = found["release-groups"].filter((g) => g.score >= 90 && g["first-release-date"])
       .map((g) => Number(g["first-release-date"].slice(0, 4)));
     year = dates.length ? Math.min(...dates) : 0;
-    years.set(key, year);
-    if (year) localStorage.setItem(key, year);
+    if (year) saveYear(key, year);
   } catch { years.delete(key); }
   return year;
 }
@@ -196,7 +216,9 @@ async function showAlbum(p) {
   const write = (year) => {
     $("album").textContent = [p.album, year || "", p.track ? t("track", { n: p.track }) : ""].filter(Boolean).join(" · ");
   };
-  write(p.year || years.get(`year:${key}`));
+  const cached = p.year || years.get(`year:${key}`);
+  write(cached);
+  if (cached && !root.classList.contains("tuning")) point(cached);
   const year = p.year || await yearOf(p.artist, p.album); // a server that knows the year spares the MusicBrainz lookup
   if (key !== current || !$("idle").hidden) return;
   write(year);
