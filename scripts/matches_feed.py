@@ -72,8 +72,11 @@ def build(out, games, cfg):
 
 
 def main(argv, grab=None, cfg=None):
-    """`matches_feed.py [folder] [--config file]`: builds the feed into the folder (default `site`)."""
+    """`matches_feed.py [folder] [--config file] [--dry-run]`: builds the feed into the folder (default `site`)."""
     args = list(argv)
+    dry_run = "--dry-run" in args
+    if dry_run:
+        args.remove("--dry-run")
     path = None
     if "--config" in args:
         at = args.index("--config")
@@ -94,6 +97,11 @@ def main(argv, grab=None, cfg=None):
     if games is None:  # the API was down: do not publish an empty calendar over a good one
         print("the games API did not answer; nothing published", file=sys.stderr)
         return 1
+    if dry_run:
+        print(f"{len(games)} games (dry run)")
+        for game in games:
+            print(f"  {game['start']}  {game['home']} vs {game['away']} ({game['league']})")
+        return 0
     print(f"{build(Path(args[0] if args else 'site'), games, cfg)} games")
     return 0
 
