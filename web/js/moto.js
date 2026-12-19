@@ -534,12 +534,29 @@ for (const type of ["pointerup", "pointerleave", "pointercancel"]) {
 }
 $("knob").addEventListener("contextmenu", (event) => event.preventDefault());
 
-$("buttons").addEventListener("click", (event) => {
-  const action = event.target.dataset.do;
-  if (!action) return;
+function trigger(action) {
   holdUntil = action === "toggle" ? Date.now() + 120000 : 0;
   if (action === "toggle") $("toggle").classList.toggle("paused");
   send(action);
+}
+
+$("buttons").addEventListener("click", (event) => {
+  const action = event.target.dataset.do;
+  if (action) trigger(action);
+});
+
+addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  const tag = event.target && event.target.tagName;
+  if (event.target === $("bar") || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  const shortcuts = { " ": "toggle", ArrowLeft: "previous", ArrowRight: "next" };
+  if (event.key in shortcuts) {
+    event.preventDefault();
+    trigger(shortcuts[event.key]);
+  } else if (event.key === "d" || event.key === "D") {
+    event.preventDefault();
+    draw();
+  }
 });
 
 // Touching or dragging the time bar jumps there; the order is sent when the finger lifts.
