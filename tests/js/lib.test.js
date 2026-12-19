@@ -92,6 +92,18 @@ test("skyLabel: each WMO code gets the label of the first range that holds it", 
   assert.equal(lib.skyLabel(120, labels), "Storm"); // beyond the table: the last label
 });
 
+test("skyGlyph: each WMO code gets a subtle weather glyph matching its range", () => {
+  assert.equal(lib.skyGlyph(0), "☀");
+  assert.equal(lib.skyGlyph(2), "☁");
+  assert.equal(lib.skyGlyph(45), "≡");
+  assert.equal(lib.skyGlyph(63), "☂");
+  assert.equal(lib.skyGlyph(75), "❄");
+  assert.equal(lib.skyGlyph(80), "☂");
+  assert.equal(lib.skyGlyph(85), "❄");
+  assert.equal(lib.skyGlyph(95), "⚡");
+  assert.equal(lib.skyGlyph(120), "⚡");
+});
+
 test("isNight: a range may cross midnight and equal edges never dim", () => {
   const night = { from: 23, to: 8 };
   for (const h of [23, 0, 7]) assert.equal(lib.isNight(h, night), true, `hour ${h}`);

@@ -1,6 +1,6 @@
 """Serves the Vigilia screen with made-up data, so you can see it without a phone or a server.
 
-    python scripts/demo_server.py [music|clock|message|outage|match] [--config vigilia.config.json]
+    python scripts/demo_server.py [music|clock|message|outage|match] [--config vigilia.config.json] [--host 127.0.0.1] [--port 8799]
 
 The page takes its language, timezone, place and team colours from your settings (see scripts/config.py);
 the songs, mail and games it shows are made up.
@@ -8,6 +8,7 @@ the songs, mail and games it shows are made up.
 Then open http://127.0.0.1:8799/ (resize the window to a landscape phone shape, or use the
 browser's device toolbar).
 """
+import argparse
 import copy
 import json
 import math
@@ -21,8 +22,7 @@ import config
 ROOT = Path(__file__).resolve().parent.parent
 WEB, COVER = ROOT / "web", ROOT / "scripts" / "demo" / "cover.jpg"
 MODES = ("music", "clock", "message", "outage", "match")
-ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
-MODE = ARGS[0] if ARGS and ARGS[0] in MODES else "music"
+MODE = "music"
 CFG = copy.deepcopy(config.DEFAULTS)  # replaced by the settings file when run as a script
 PLAYBACK = {"paused": False, "track": 2, "position": 96}
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
@@ -125,10 +125,25 @@ def settings_path(argv):
     return argv[argv.index("--config") + 1] if "--config" in argv and argv.index("--config") + 1 < len(argv) else None
 
 
+def parse_args(argv=None):
+    """Parse CLI arguments for the demo server."""
+    parser = argparse.ArgumentParser(description="Serve the Vigilia screen with demo data.")
+    parser.add_argument("mode", nargs="?", default="music", help="Demo scene: music, clock, message, outage, or match")
+    parser.add_argument("--config", default=None, help="Path to settings file")
+    parser.add_argument("--host", default="127.0.0.1", help="Host/address to bind (default: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=8799, help="Port to listen on (default: 8799)")
+    args = parser.parse_args(argv)
+    if args.mode not in MODES:
+        args.mode = "music"
+    return args
+
+
 if __name__ == "__main__":
+    args = parse_args()
+    MODE = args.mode
     try:
-        CFG = config.load(settings_path(sys.argv))
+        CFG = config.load(args.config)
     except config.ConfigError as error:
         sys.exit(str(error))
-    print(f"Vigilia demo ({MODE}) on http://127.0.0.1:8799/")
-    ThreadingHTTPServer(("127.0.0.1", 8799), Handler).serve_forever()
+    print(f"Vigilia demo ({MODE}) on http://{args.host}:{args.port}/")
+    ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
