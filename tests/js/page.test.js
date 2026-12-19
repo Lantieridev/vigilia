@@ -29,7 +29,7 @@ class El {
   closest() { return null; }
 }
 
-function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z") } = {}) {
+function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z"), storage = new Map() } = {}) {
   const els = new Map(), timers = [], sent = [];
   const get = (id) => els.get(id) || (els.set(id, new El(id)), els.get(id));
   const document = {
@@ -46,7 +46,7 @@ function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z") } = {}) {
     document, fetch, console, Intl, AbortController, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
     Math, JSON, Promise, Number, String, Object, Array, Set, Map, RegExp, Error, parseInt, parseFloat, isNaN,
     setInterval: (fn, ms) => timers.push([fn, ms]), setTimeout: (fn, ms) => { timers.push([fn, ms, "once"]); return timers.length; }, clearTimeout() {}, clearInterval() {},
-    localStorage: { getItem: () => null, setItem() {} }, navigator: {}, screen: {}, performance: { now: () => 0 },
+    localStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) }, navigator: {}, screen: {}, performance: { now: () => 0 },
     innerWidth: 900, innerHeight: 400, MutationObserver: class { observe() {} }, ResizeObserver: class { observe() {} },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
     addEventListener: (type, fn) => (listeners[type] ||= []).push(fn), dispatchEvent: () => {},
@@ -173,6 +173,26 @@ test("moto: a year sent by the server is shown without asking MusicBrainz", asyn
   await tick(); await tick(); await tick();
   assert.equal(p.get("album").textContent, "B · 1998 · track 2");
   assert.equal(p.sent.some(([url]) => url.includes("musicbrainz")), false);
+});
+
+test("moto: MusicBrainz release-year cache persists in localStorage across reloads", async () => {
+  const storage = new Map();
+  const song = { playing: true, title: "T", artist: "A", album: "B", track: 2, cover: "", duration: 200, position: 5 };
+  const mb = { "release-groups": [{ score: 100, "first-release-date": "1991-09-24" }] };
+  const first = page({ answers: { "/api/playing": song, "/api/state": { reminders: [], problems: [] }, "https://musicbrainz.org/ws/2/release-group/": mb }, storage });
+  withSettings(first, {});
+  first.run(read("moto.js"));
+  await tick(); await tick(); await tick();
+  assert.equal(first.get("album").textContent, "B · 1991 · track 2");
+  assert.equal(first.sent.some(([url]) => url.includes("musicbrainz")), true);
+  assert.equal(storage.has("vigilia:years"), true);
+
+  const second = page({ answers: { "/api/playing": song, "/api/state": { reminders: [], problems: [] } }, storage });
+  withSettings(second, {});
+  second.run(read("moto.js"));
+  await tick(); await tick(); await tick();
+  assert.equal(second.get("album").textContent, "B · 1991 · track 2");
+  assert.equal(second.sent.some(([url]) => url.includes("musicbrainz")), false);
 });
 
 test("moto: keyboard shortcuts trigger toggle, previous, next and draw", async () => {
