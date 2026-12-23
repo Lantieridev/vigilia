@@ -217,6 +217,27 @@ class TestCalendar(unittest.TestCase):
         result = calendar(games)
         self.assertRegex(result, r"DTSTAMP:\d{8}T\d{6}Z\r\n")
 
+    def test_long_calendar_name_is_folded_to_75_octets(self):
+        long_title = "Calendario oficial de partidos de River Plate y Selección Argentina"
+        result = calendar([], now=FIXED_NOW, name=long_title)
+        physical_lines = result.split("\r\n")[:-1]
+        for line in physical_lines:
+            self.assertLessEqual(len(line.encode("utf-8")), 75)
+        self.assertIn(f"X-WR-CALNAME:{long_title}\r\n", result.replace("\r\n ", ""))
+
+    def test_bare_carriage_return_is_escaped_and_padded_start_is_parsed(self):
+        games = [
+            {
+                "home": "River\rPlate",
+                "away": "Boca",
+                "start": " 2026-12-10T20:00:00Z ",
+            }
+        ]
+        result = calendar(games, now=FIXED_NOW)
+        self.assertEqual(result.count("BEGIN:VEVENT"), 1)
+        self.assertIn(r"SUMMARY:River\nPlate vs Boca" + "\r\n", result)
+        self.assertNotIn("\r", result.replace("\r\n", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

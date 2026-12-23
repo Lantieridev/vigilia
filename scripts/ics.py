@@ -24,7 +24,7 @@ def _escape_text(value):
     value = value.replace("\\", "\\\\")
     value = value.replace(";", "\\;")
     value = value.replace(",", "\\,")
-    value = value.replace("\r\n", "\\n").replace("\n", "\\n")
+    value = value.replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n")
     return value
 
 
@@ -101,7 +101,7 @@ def calendar(games, now=None, name="Fixtures"):
             continue
 
         try:
-            start_utc = _parse_start(raw_start)
+            start_utc = _parse_start(raw_start.strip())
         except ValueError:
             continue
 
@@ -118,7 +118,9 @@ def calendar(games, now=None, name="Fixtures"):
 
     parsed_games.sort(key=lambda item: item[0])
 
-    lines = list(_header_lines(name))
+    lines = []
+    for line in _header_lines(name):
+        lines.extend(_fold_line(line))
     for start_utc, uid, home, away, league, venue in parsed_games:
         end_utc = start_utc + timedelta(hours=2)
         event_lines = [
