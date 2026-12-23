@@ -27,7 +27,9 @@ function report(text, bad) {
 async function fetchJson(url, ms = 8000) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
   try {
-    return await (await fetch(url, { signal: stop.signal })).json();
+    const res = await fetch(url, { signal: stop.signal });
+    if (!res.ok) throw new Error(String(res.status));
+    return await res.json();
   } finally {
     clearTimeout(timer);
   }
@@ -58,7 +60,8 @@ async function refresh() {
 // The weather shows only where there is a place: the server's own (/api/state) or the one in the settings.
 async function weather() {
   try {
-    const sent = (await fetchJson("/api/state")).place;
+    let sent;
+    try { sent = (await fetchJson("/api/state")).place; } catch { /* fall back to CFG.place */ }
     const [lat, lon] = sent || (CFG.place ? [CFG.place.lat, CFG.place.lon] : []);
     if (lat === undefined) return;
     const w = await fetchJson("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
@@ -206,9 +209,9 @@ async function yearOf(artist, album) {
   let year = 0;
   try {
     const query = `releasegroup:"${clean(album)}" AND artist:"${clean(artist)}"`;
-    const found = await (await fetch(`https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=5&query=${encodeURIComponent(query)}`)).json();
-    const dates = found["release-groups"].filter((g) => g.score >= 90 && g["first-release-date"])
-      .map((g) => Number(g["first-release-date"].slice(0, 4)));
+    const found = await fetchJson(`https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=5&query=${encodeURIComponent(query)}`);
+    const dates = (found["release-groups"] || []).filter((g) => g.score >= 90 && g["first-release-date"])
+      .map((g) => Number(g["first-release-date"].slice(0, 4))).filter((y) => Number.isFinite(y) && y > 0);
     year = dates.length ? Math.min(...dates) : 0;
     if (year) saveYear(key, year);
   } catch { years.delete(key); }
