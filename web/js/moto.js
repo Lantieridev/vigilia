@@ -546,6 +546,11 @@ for (const type of ["pointerup", "pointerleave", "pointercancel"]) {
   $("knob").addEventListener(type, () => { clearTimeout(holding); $("knob").classList.remove("holding"); });
 }
 $("knob").addEventListener("contextmenu", (event) => event.preventDefault());
+$("knob").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  draw();
+});
 
 function trigger(action) {
   holdUntil = action === "toggle" ? Date.now() + 120000 : 0;
@@ -560,8 +565,9 @@ $("buttons").addEventListener("click", (event) => {
 
 addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-  const tag = event.target && event.target.tagName;
-  if (event.target === $("bar") || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  const target = event.target, tag = target && target.tagName;
+  if (target === $("bar") || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+  if (event.key === " " && (tag === "BUTTON" || tag === "A")) return;
   const shortcuts = { " ": "toggle", ArrowLeft: "previous", ArrowRight: "next" };
   if (event.key in shortcuts) {
     event.preventDefault();
