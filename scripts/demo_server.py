@@ -82,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/matches":
             return self.reply(self.matches(now) if MODE == "match" else [])
         if path == "/api/level":
-            level = round(0.5 + 0.35 * math.sin(now.timestamp() * 3.0), 3) if MODE == "music" else 0
+            level = round(50 + 35 * math.sin(now.timestamp() * 3.0)) if MODE == "music" else 0  # 0-100, like a real server
             return self.reply(level)
         routes = {"/api/video": {}, "/gifs.json": [], "/manifest.json": {}, "/config.json": config.web(CFG),
                   "/frases.json": (CFG["phrases"] or [PHRASE]) if MODE == "message" else []}

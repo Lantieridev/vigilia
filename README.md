@@ -143,6 +143,7 @@ The screen is one static page: no framework, no bundler, no dependencies. It is 
 | `GET /api/lyrics` | synced lyrics for the song, `[[seconds, "line"], ...]` |
 | `GET /api/matches` | the games of the day, one page each |
 | `GET /api/video` | the video being watched on the PC and its position |
+| `GET /api/level` | the PC's output volume as an integer from 0 to 100 (0 when silent); drives the level meter on the video page |
 | `POST /api/command` | `previous`, `toggle`, `next`, `seek:<seconds>`, `draw`, `album` |
 | `GET /frases.json`, `/gifs.json` | phrases and GIFs kept on the phone |
 
