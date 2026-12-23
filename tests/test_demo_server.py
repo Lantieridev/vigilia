@@ -28,6 +28,7 @@ class DemoServerTest(unittest.TestCase):
     def setUp(self):
         self.addCleanup(setattr, demo_server, "MODE", demo_server.MODE)
         self.addCleanup(setattr, demo_server, "CFG", demo_server.CFG)
+        self.addCleanup(demo_server.PLAYBACK.update, dict(demo_server.PLAYBACK))
 
     def get(self, path):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -69,6 +70,21 @@ class DemoServerTest(unittest.TestCase):
 
         status, _, _ = self.post("/api/unknown", b"")
         self.assertEqual(status, 404)
+
+    def test_post_command_rejects_invalid_and_oversized_content_length(self):
+        for bad_header in ("abc", "-5"):
+            with self.subTest(content_length=bad_header):
+                conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+                conn.putrequest("POST", "/api/command")
+                conn.putheader("Content-Length", bad_header)
+                conn.endheaders()
+                res = conn.getresponse()
+                res.read()
+                conn.close()
+                self.assertEqual(res.status, 400)
+
+        status, _, _ = self.post("/api/command", b"x" * 2048)
+        self.assertEqual(status, 413)
 
     def test_parse_args_defaults_and_host_port_flags(self):
         defaults = demo_server.parse_args([])
