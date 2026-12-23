@@ -86,6 +86,18 @@ class ValidateTest(unittest.TestCase):
             ({"teams": [{"key": "a", "name": "A", "id": "7"}]}, "id"), ({"phrases": "hi"}, "phrases"),
             ({"calendar": {"leagues": []}}, "leagues"), ({"calendar": {"url": 1}}, "calendar.url"),
             ({"colour": "red"}, "unknown setting"),
+            ({"night": None}, "night"), ({"night": {"start": 22}}, "night"),
+            ({"place": {"lat": 1, "lon": 2, "extra": 3}}, "place"),
+            ({"calendar": None}, "calendar"), ({"calendar": {"titel": "X"}}, "calendar"),
+            ({"calendar": {"file": ""}}, "calendar.file"),
+            ({"calendar": {"file": "../evil.ics"}}, "calendar.file"),
+            ({"calendar": {"file": "sub/evil.ics"}}, "calendar.file"),
+            ({"calendar": {"file": r"sub\evil.ics"}}, "calendar.file"),
+            ({"calendar": {"leagues": {"epl": 123}}}, "calendar.leagues"),
+            ({"teams": [{"key": "a", "name": "A", "id": True}]}, "id"),
+            ({"teams": [{"key": "a", "name": "A", "match": 42}]}, "match"),
+            ({"teams": [{"key": "a", "name": "A", "match": "[unclosed"}]}, "match"),
+            ({"teams": [{"key": "a", "name": "A", "color": 123}]}, "color"),
         ]
         for change, word in bad:
             with self.subTest(change=change), self.assertRaisesRegex(config.ConfigError, word):
