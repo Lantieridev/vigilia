@@ -44,9 +44,15 @@ def check_tools(which=shutil.which, version=sys.version_info):
 
 def build(args, root=ROOT):
     """The settings to write: the preset or the example, with the command-line choices laid over them."""
-    source = root / "presets" / f"{args.preset}.json" if args.preset else root / "vigilia.config.example.json"
-    if not source.is_file():
-        raise config.ConfigError(f"no such preset: {args.preset}" if args.preset else f"missing {source}")
+    if args.preset:
+        presets_dir = (root / "presets").resolve()
+        source = (presets_dir / f"{args.preset}.json").resolve()
+        if not source.is_relative_to(presets_dir) or not source.is_file():
+            raise config.ConfigError(f"no such preset: {args.preset}")
+    else:
+        source = root / "vigilia.config.example.json"
+        if not source.is_file():
+            raise config.ConfigError(f"missing {source}")
     cfg = json.loads(source.read_text(encoding="utf-8"))
     for key in ("lang", "locale", "timezone"):
         if getattr(args, key) is not None:

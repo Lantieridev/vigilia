@@ -7,6 +7,7 @@ change; a nested object (``night``, ``calendar``) is merged key by key, a list o
 import copy
 import json
 import os
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,10 +64,16 @@ def validate(cfg):
             raise ConfigError(f"{key} must be text")
     place = cfg["place"]
     if place is not None:
-        ok = isinstance(place, dict) and _is_number(place.get("lat")) and _is_number(place.get("lon"))
+        ok = (isinstance(place, dict) and set(place) <= {"lat", "lon"}
+              and _is_number(place.get("lat")) and _is_number(place.get("lon")))
         if not ok or not (-90 <= place["lat"] <= 90 and -180 <= place["lon"] <= 180):
             raise ConfigError('place must be {"lat": -90..90, "lon": -180..180} or null')
     night = cfg["night"]
+    if not isinstance(night, dict):
+        raise ConfigError("night must be an object with from and to")
+    unknown_night = sorted(set(night) - set(DEFAULTS["night"]))
+    if unknown_night:
+        raise ConfigError(f"unknown night setting: {', '.join(unknown_night)}")
     for edge in ("from", "to"):
         if not isinstance(night.get(edge), int) or isinstance(night.get(edge), bool) or not 0 <= night[edge] <= 23:
             raise ConfigError(f"night.{edge} must be a whole hour from 0 to 23")
@@ -75,15 +82,34 @@ def validate(cfg):
     for team in cfg["teams"]:
         if not isinstance(team, dict) or not all(isinstance(team.get(k), str) and team[k] for k in ("key", "name")):
             raise ConfigError("every team needs a text key and name")
-        if "id" in team and not isinstance(team["id"], int):
+        if "id" in team and (not isinstance(team["id"], int) or isinstance(team["id"], bool)):
             raise ConfigError(f"team {team['key']}: id must be a whole number")
+        if "match" in team:
+            if not isinstance(team["match"], str):
+                raise ConfigError(f"team {team['key']}: match must be text")
+            try:
+                re.compile(team["match"])
+            except re.error as error:
+                raise ConfigError(f"team {team['key']}: invalid match regex: {error}") from error
+        if "color" in team and not isinstance(team["color"], str):
+            raise ConfigError(f"team {team['key']}: color must be text")
     if not isinstance(cfg["phrases"], list) or not all(isinstance(p, str) for p in cfg["phrases"]):
         raise ConfigError("phrases must be a list of text")
+    calendar = cfg["calendar"]
+    if not isinstance(calendar, dict):
+        raise ConfigError("calendar must be an object")
+    unknown_cal = sorted(set(calendar) - set(DEFAULTS["calendar"]))
+    if unknown_cal:
+        raise ConfigError(f"unknown calendar setting: {', '.join(unknown_cal)}")
     for key in ("title", "file", "url", "api"):
-        if not isinstance(cfg["calendar"][key], str):
+        if not isinstance(calendar[key], str):
             raise ConfigError(f"calendar.{key} must be text")
-    if not isinstance(cfg["calendar"]["leagues"], dict):
-        raise ConfigError("calendar.leagues must be an object")
+    cal_file = calendar["file"]
+    if not cal_file or cal_file in (".", "..") or "/" in cal_file or "\\" in cal_file or Path(cal_file).name != cal_file:
+        raise ConfigError("calendar.file must be a plain file name without path separators")
+    leagues = calendar["leagues"]
+    if not isinstance(leagues, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in leagues.items()):
+        raise ConfigError("calendar.leagues must be an object mapping text to text")
     return cfg
 
 

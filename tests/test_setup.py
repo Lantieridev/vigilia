@@ -53,7 +53,7 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(self.written()["lang"], "en")
 
     def test_bad_input_is_refused_without_writing_anything(self):
-        for argv in (["--preset", "nope"], ["--lat", "10"], ["--lat", "99", "--lon", "0"]):
+        for argv in (["--preset", "nope"], ["--preset", "../vigilia.config.example"], ["--lat", "10"], ["--lat", "99", "--lon", "0"]):
             with self.subTest(argv=argv):
                 self.assertEqual(run(self.folder, *argv)[0], 2)
                 self.assertFalse(self.target.exists())
