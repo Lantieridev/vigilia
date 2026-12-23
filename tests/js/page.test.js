@@ -30,6 +30,7 @@ class El {
 }
 
 function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z"), storage = new Map(), location = { search: "" } } = {}) {
+  let clock = now;
   const els = new Map(), timers = [], sent = [];
   const get = (id) => els.get(id) || (els.set(id, new El(id)), els.get(id));
   const document = {
@@ -43,7 +44,7 @@ function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z"), storage 
   };
   const listeners = {};
   const sandbox = {
-    document, fetch, console, Intl, AbortController, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } },
+    document, fetch, console, Intl, AbortController, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } },
     Math, JSON, Promise, Number, String, Object, Array, Set, Map, RegExp, Error, parseInt, parseFloat, isNaN,
     setInterval: (fn, ms) => timers.push([fn, ms]), setTimeout: (fn, ms) => { timers.push([fn, ms, "once"]); return timers.length; }, clearTimeout() {}, clearInterval() {},
     localStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) }, navigator: {}, screen: {}, location, performance: { now: () => 0 },
@@ -53,7 +54,7 @@ function page({ answers = {}, now = Date.parse("2026-12-10T12:00:00Z"), storage 
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  return { sandbox, els, get, timers, sent, listeners, run: (code) => vm.runInContext(code, sandbox) };
+  return { sandbox, els, get, timers, sent, listeners, advance: (ms) => { clock += ms; }, run: (code) => vm.runInContext(code, sandbox) };
 }
 
 const withSettings = (p, sent) => {
@@ -237,4 +238,42 @@ test("moto: state, playing, lyrics, and weather fetches pass an AbortSignal", as
     assert.ok(call, `expected fetch for ${prefix}`);
     assert.equal(typeof call[3]?.aborted, "boolean", `expected AbortSignal for ${prefix}`);
   }
+});
+
+test("moto: paused flag from /api/playing keeps paused UI and freezes progress and lyrics", async () => {
+  const playing = { playing: true, paused: true, title: "T", artist: "A", album: "B", year: 1998, track: 2, cover: "", duration: 200, position: 50 };
+  const answers = {
+    "/api/state": { reminders: [], problems: [] },
+    "/api/playing": playing,
+    "/api/lyrics": { key: "A|T", ready: true, lines: [[45, "At 45"], [55, "At 55"]] },
+  };
+  const p = started({}, answers);
+  await tick(); await tick(); await tick();
+  const progressFn = p.timers.find(([fn]) => fn.name === "progress")[0];
+  const lyricFn = p.timers.find(([fn]) => fn.name === "lyricTick")[0];
+  const musicFn = p.timers.find(([fn]) => fn.name === "music")[0];
+  lyricFn();
+  assert.equal(p.get("toggle").classList.contains("paused"), true);
+  assert.equal(p.get("state").textContent, "⏸︎ PAUSED");
+  assert.equal(p.get("bar").attrs["aria-valuenow"], "50");
+  assert.equal(p.get("ly-now").textContent, "At 45");
+
+  // Even after 10 seconds pass, paused playback stays frozen at position 50
+  p.advance(10000);
+  progressFn();
+  lyricFn();
+  assert.equal(p.get("bar").attrs["aria-valuenow"], "50");
+  assert.equal(p.get("pos").textContent, "0:50");
+  assert.equal(p.get("ly-now").textContent, "At 45");
+
+  // Once unpaused, playback state updates and elapsed time advances again
+  playing.paused = false;
+  await musicFn();
+  p.advance(10000);
+  progressFn();
+  lyricFn();
+  assert.equal(p.get("toggle").classList.contains("paused"), false);
+  assert.equal(p.get("state").textContent, "▶︎ PLAYING");
+  assert.equal(p.get("bar").attrs["aria-valuenow"], "60");
+  assert.equal(p.get("ly-now").textContent, "At 55");
 });
