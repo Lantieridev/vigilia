@@ -9,7 +9,8 @@
   };
   // Some channels do not allow their video outside YouTube: say so instead of silently showing nothing.
   const blocked = document.createElement("p");
-  Object.assign(blocked, { id: "blocked", textContent: "ESTE VIDEO SE VE SOLO EN LA PC", hidden: true });
+  const blockedText = window.t ? window.t("videoBlocked") : "THIS VIDEO CAN ONLY BE WATCHED ON THE PC";
+  Object.assign(blocked, { id: "blocked", textContent: blockedText, hidden: true });
   document.getElementById("stage").append(blocked);
   let misses = 0, player, ready = false, loaded = "", dismissed = "", seekedAt = 0, settled = 0;
 

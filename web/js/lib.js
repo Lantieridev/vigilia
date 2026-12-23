@@ -16,7 +16,7 @@
       versus: "{home} v {away}", pageMusic: "Music", pageIdle: "Idle", goal: "Goal", card: "Card",
       pagesLabel: "Pages", knobLabel: "Hold the knob to draw a random record", sliderLabel: "Seek",
       sliderText: "{pos} of {dur}", previous: "Previous", toggle: "Play or pause", nextTrack: "Next",
-      eventsLabel: "Goals and cards",
+      eventsLabel: "Goals and cards", videoBlocked: "THIS VIDEO CAN ONLY BE WATCHED ON THE PC",
       sky: ["Clear", "Cloudy", "Fog", "Rain", "Snow", "Showers", "Snow", "Storm"],
     },
     es: {
@@ -30,7 +30,7 @@
       versus: "{home} contra {away}", pageMusic: "Música", pageIdle: "Reposo", goal: "Gol", card: "Tarjeta",
       pagesLabel: "Páginas", knobLabel: "Mantené apretada la perilla para sortear un disco", sliderLabel: "Adelantar o atrasar",
       sliderText: "{pos} de {dur}", previous: "Anterior", toggle: "Pausar o seguir", nextTrack: "Siguiente",
-      eventsLabel: "Goles y tarjetas",
+      eventsLabel: "Goles y tarjetas", videoBlocked: "ESTE VIDEO SE VE SOLO EN LA PC",
       sky: ["Despejado", "Nublado", "Niebla", "Lluvia", "Nieve", "Chaparrones", "Nieve", "Tormenta"],
     },
   };
