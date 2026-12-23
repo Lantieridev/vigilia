@@ -161,7 +161,8 @@ let song = {};
 // Advances every second between reports, so the bar does not jump.
 function progress() {
   if (!song.duration) return;
-  const at = Math.min(song.duration, song.position + Math.floor((Date.now() - song.seen) / 1000));
+  const elapsed = song.paused ? 0 : Math.floor((Date.now() - song.seen) / 1000);
+  const at = Math.min(song.duration, song.position + elapsed);
   $("bar").firstChild.style.width = `${(100 * at) / song.duration}%`;
   $("pos").textContent = clockOf(at);
   $("dur").textContent = clockOf(song.duration);
@@ -248,7 +249,7 @@ function lyricTick() {
   $("lyric").hidden = !shown;
   $("track").classList.toggle("lyrics", shown);
   if (!shown) return;
-  const at = song.position + (Date.now() - song.seen) / 1000;
+  const at = song.position + (song.paused ? 0 : (Date.now() - song.seen) / 1000);
   let i = -1;
   while (i + 1 < lines.length && lines[i + 1][0] <= at) i++;
   if (i === lyr.i) return;
@@ -265,10 +266,11 @@ function lyricTick() {
 async function music() {
   let p = {};
   try { p = await fetchJson("/api/playing"); } catch { /* back to idle */ }
-  const paused = !p.playing && Date.now() < holdUntil;
+  const heldPause = !p.playing && Date.now() < holdUntil;
+  const paused = heldPause || Boolean(p.playing && p.paused);
   $("toggle").classList.toggle("paused", paused);
   $("state").textContent = paused ? t("paused") : t("playing");
-  if (paused) { song.duration = 0; return; }
+  if (heldPause) { song.duration = 0; return; }
   const playing = Boolean(p.playing), on = playing && !idleHeld(), covered = on && Boolean(p.cover) && Boolean(p.artist);
   realMusic = playing && Boolean(p.artist);
   if (on) endPhrase();
@@ -294,7 +296,8 @@ async function music() {
   }
   $("times").hidden = !p.duration;
   // After a seek, reports from before the jump are ignored until the PC catches up.
-  if (Date.now() < seekUntil && Math.abs(p.position - (song.position + (Date.now() - song.seen) / 1000)) > 5) return;
+  const expected = song.position + (song.paused ? 0 : (Date.now() - song.seen) / 1000);
+  if (Date.now() < seekUntil && Math.abs(p.position - expected) > 5) return;
   seekUntil = 0;
   song = { ...p, seen: Date.now() };
   progress();
@@ -588,7 +591,8 @@ $("bar").addEventListener("pointerup", () => {
 let keyed;
 $("bar").addEventListener("keydown", (event) => {
   if (!song.duration) return;
-  const target = lib.seekTarget(event.key, song.position + Math.floor((Date.now() - song.seen) / 1000), song.duration);
+  const elapsed = song.paused ? 0 : Math.floor((Date.now() - song.seen) / 1000);
+  const target = lib.seekTarget(event.key, song.position + elapsed, song.duration);
   if (target === null) return;
   event.preventDefault();
   song = { ...song, position: target, seen: Date.now() };
