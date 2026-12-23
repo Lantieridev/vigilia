@@ -99,14 +99,16 @@ class DemoServerTest(unittest.TestCase):
         self.assertEqual(custom.mode, "match")
         self.assertEqual(custom.config, "my.json")
 
-    def test_level_endpoint_returns_numeric_level_in_unit_range(self):
+    def test_level_endpoint_uses_the_0_to_100_scale_of_a_real_server(self):
+        # Issue #41: the page treats 8 as its silence floor on a 0-100 scale, so 0..1 never lit a bar
         demo_server.MODE = "music"
         status, kind, body = self.get("/api/level")
         self.assertEqual((status, kind), (200, "application/json"))
         level = json.loads(body)
-        self.assertIsInstance(level, (int, float))
-        self.assertGreaterEqual(level, 0.0)
-        self.assertLessEqual(level, 1.0)
+        self.assertIsInstance(level, int)
+        self.assertGreaterEqual(level, 0)
+        self.assertLessEqual(level, 100)
+        self.assertGreater(level, 8)
 
         demo_server.MODE = "clock"
         status, _, body = self.get("/api/level")
