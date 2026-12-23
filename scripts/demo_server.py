@@ -25,6 +25,7 @@ MODES = ("music", "clock", "message", "outage", "match")
 MODE = "music"
 CFG = copy.deepcopy(config.DEFAULTS)  # replaced by the settings file when run as a script
 PLAYBACK = {"paused": False, "track": 2, "position": 96}
+MAX_COMMAND_BYTES = 1024
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
          ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ttf": "font/ttf"}
 PHRASE = "Small steps, taken daily."
@@ -102,7 +103,21 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
             return
-        length = int(self.headers.get("Content-Length") or 0)
+        raw_length = self.headers.get("Content-Length")
+        try:
+            length = int(raw_length) if raw_length is not None else 0
+        except ValueError:
+            self.send_response(400)
+            self.end_headers()
+            return
+        if length < 0:
+            self.send_response(400)
+            self.end_headers()
+            return
+        if length > MAX_COMMAND_BYTES:
+            self.send_response(413)
+            self.end_headers()
+            return
         action = self.rfile.read(length).decode("utf-8", errors="replace").strip()
         if action == "toggle":
             PLAYBACK["paused"] = not PLAYBACK["paused"]
