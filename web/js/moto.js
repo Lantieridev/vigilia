@@ -124,12 +124,17 @@ async function phrase() {
 
 // The cover's real dominant colour: the strongest hue family, averaged, and only lightened if too dark to read.
 function paint(image) {
-  const canvas = Object.assign(document.createElement("canvas"), { width: 24, height: 24 });
-  const pen = canvas.getContext("2d", { willReadFrequently: true });
-  pen.drawImage(image, 0, 0, 24, 24);
-  const tone = dominant(pen.getImageData(0, 0, 24, 24).data);
-  if (tone) root.style.setProperty("--tone", readable(...tone));
-  else root.style.removeProperty("--tone"); // a black and white cover keeps the deck's own colour
+  if (image.naturalWidth === 0) return;
+  try {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 24, height: 24 });
+    const pen = canvas.getContext("2d", { willReadFrequently: true });
+    pen.drawImage(image, 0, 0, 24, 24);
+    const tone = dominant(pen.getImageData(0, 0, 24, 24).data);
+    if (tone) root.style.setProperty("--tone", readable(...tone));
+    else root.style.removeProperty("--tone"); // a black and white cover keeps the deck's own colour
+  } catch {
+    root.style.removeProperty("--tone");
+  }
 }
 function dominant(data) {
   const families = Array.from({ length: 12 }, () => [0, 0, 0, 0]);
@@ -227,6 +232,7 @@ async function showAlbum(p) {
 }
 
 let realMusic = false; // a song with an artist is playing
+let coverSrc = ""; // raw cover URL currently applied to #cover
 let page = ""; // the page on screen: "music", "idle" or a game ("river|<start>")
 const idleHeld = () => picked === "idle" && Date.now() - pickedAt < HOLD; // the idle page was picked by hand: it hides the player even while a song plays
 
@@ -278,7 +284,10 @@ async function music() {
   root.classList.toggle("covered", covered);
   for (const [id, shown] of [["track", on], ["buttons", on], ["idle", !on], ["meters", !on], ["cover", covered]]) $(id).hidden = !shown;
   $("gif").hidden = covered || !$("gif").getAttribute("src");
-  if (!covered) root.style.removeProperty("--tone");
+  if (!covered) {
+    coverSrc = "";
+    root.style.removeProperty("--tone");
+  }
   if (!on) {
     current = "";
     lyr = { key: "", lines: [], ready: false, at: 0, i: -2 };
@@ -290,8 +299,9 @@ async function music() {
   $("artist").textContent = p.artist;
   showAlbum(p);
   if (realMusic) lyrics(p);
-  if (covered) {
-    if ($("cover").src !== p.cover) $("cover").src = p.cover;
+  if (covered && coverSrc !== p.cover) {
+    coverSrc = p.cover;
+    if ($("cover").getAttribute("src") !== p.cover) $("cover").src = p.cover;
     else paint($("cover"));
   }
   $("times").hidden = !p.duration;
